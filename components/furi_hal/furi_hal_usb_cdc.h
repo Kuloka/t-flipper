@@ -1,0 +1,51 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define CDC_DATA_SZ 64
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct usb_cdc_line_coding {
+    uint32_t dwDTERate;
+    uint8_t bCharFormat;
+    uint8_t bParityType;
+    uint8_t bDataBits;
+};
+
+typedef enum {
+    CdcStateDisconnected,
+    CdcStateConnected,
+} CdcState;
+
+typedef enum {
+    CdcCtrlLineDTR = (1 << 0),
+    CdcCtrlLineRTS = (1 << 1),
+} CdcCtrlLine;
+
+typedef struct {
+    void (*tx_ep_callback)(void* context);
+    void (*rx_ep_callback)(void* context);
+    void (*state_callback)(void* context, CdcState state);
+    void (*ctrl_line_callback)(void* context, CdcCtrlLine ctrl_lines);
+    void (*config_callback)(void* context, struct usb_cdc_line_coding* config);
+} CdcCallbacks;
+
+void furi_hal_cdc_set_callbacks(uint8_t if_num, CdcCallbacks* cb, void* context);
+bool furi_hal_cdc_has_callbacks(uint8_t if_num, const CdcCallbacks* cb);
+struct usb_cdc_line_coding* furi_hal_cdc_get_port_settings(uint8_t if_num);
+uint8_t furi_hal_cdc_get_ctrl_line_state(uint8_t if_num);
+void furi_hal_cdc_send(uint8_t if_num, uint8_t* buf, uint16_t len);
+int32_t furi_hal_cdc_receive(uint8_t if_num, uint8_t* buf, uint16_t max_len);
+
+/** A host enumerated the device. Its ports are closed at that point, whatever the
+ * line state was when the cable was pulled. Called from the TinyUSB task. */
+void furi_hal_cdc_internal_on_mount(void);
+
+#ifdef __cplusplus
+}
+#endif

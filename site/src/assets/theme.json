@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Hoodie",
+    "frames": 16,
+    "rate": 6
+  },
+  {
+    "name": "Terminal",
+    "frames": 33,
+    "rate": 6
+  },
+  {
+    "name": "Pier",
+    "frames": 12,
+    "rate": 5
+  },
+  {
+    "name": "Subway",
+    "frames": 16,
+    "rate": 8
+  },
+  {
+    "name": "Servers",
+    "frames": 12,
+    "rate": 4
+  },
+  {
+    "name": "Signal",
+    "frames": 24,
+    "rate": 5
+  }
+]

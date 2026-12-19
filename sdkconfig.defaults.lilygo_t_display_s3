@@ -1,0 +1,17 @@
+# Applied on top of the repository's sdkconfig for the LilyGo T-Display S3:
+#   idf.py -B build_t_display_s3 -DFLIPPER_BOARD=lilygo_t_display_s3 \
+#     -DSDKCONFIG=build_t_display_s3/sdkconfig \
+#     "-DSDKCONFIG_DEFAULTS=sdkconfig;sdkconfig.defaults.lilygo_t_display_s3" build
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_t_display_s3_16mb.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions_t_display_s3_16mb.csv"
+# No second firmware slot, so no multiboot layout, rollback or key to hold.
+# GPIO6, the T-Embed's recovery key, is the LCD chip select here.
+# CONFIG_MOMENTUM_MULTIBOOT is not set
+# CONFIG_BOOTLOADER_FACTORY_RESET is not set
+# CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE is not set
+# Files live in the same flash as the code. Running the code from PSRAM keeps it
+# going while a file is written.
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
+CONFIG_SPIRAM_RODATA=y
+CONFIG_WL_SECTOR_SIZE_4096=y

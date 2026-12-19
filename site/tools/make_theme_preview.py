@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Put the animations of an asset pack into src/assets/theme.{png,json}.
+
+  python tools/make_theme_preview.py path/to/MrRobot
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+pack = Path(sys.argv[1])
+out = Path(__file__).resolve().parent.parent / "src" / "assets"
+scenes, rows = [], []
+for name in re.findall(r"^Name: (\S+)", (pack / "Anims/manifest.txt").read_text(), re.M):
+    meta = (pack / "Anims" / name / "meta.txt").read_text()
+    order = re.search(r"Frames order: (.*)", meta).group(1).split()
+    rate = int(re.search(r"Frame rate: (\d+)", meta).group(1))
+    rows.append([Image.open(pack / "Anims" / name / f"frame_{n}.png") for n in order])
+    scenes.append({"name": name.split("_")[-1].capitalize(), "frames": len(order), "rate": rate})
+sheet = Image.new("1", (128 * max(map(len, rows)), 64 * len(rows)), 1)
+for y, row in enumerate(rows):
+    for x, frame in enumerate(row):
+        sheet.paste(frame, (x * 128, y * 64))
+sheet.save(out / "theme.png", optimize=True)
+(out / "theme.json").write_text(json.dumps(scenes, indent=2) + "\n", newline="\n")
+print(sheet.size, (out / "theme.png").stat().st_size, "bytes")

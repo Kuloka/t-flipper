@@ -1,0 +1,391 @@
+{
+  "project": "T-EMBED FIRMWARE",
+  "codename": "MOMENTUM OWN",
+  "updated": "2026-12-19",
+  "releases": [
+    {
+      "version": "2.4.0-own.7",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "qFlipper finds the device by itself, a few seconds after it is plugged in",
+        "BadUSB and U2F take the USB port when they need it and give it back afterwards",
+        "With a PIN set, qFlipper has no access while the device is locked",
+        "BadUSB can change its USB name without a restart"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "sdcardSize": 13538323,
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.7/t-embed-cc1101/bootloader.bin",
+          "sha256": "64d8841ecaafd9045b3bffe62d50af8319023fb08738b613f467ab1f319bde11",
+          "size": 23440,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.7/t-embed-cc1101/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.7/t-embed-cc1101/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.7/t-embed-cc1101/furi_esp32.bin",
+          "sha256": "063ea715af73684393fd199202aa9b4ec8276b14fc03d12630d8906d1547d156",
+          "size": 3872608,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.7",
+      "board": "t-display-s3",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "qFlipper finds the device by itself, a few seconds after it is plugged in",
+        "BadUSB and U2F take the USB port when they need it and give it back afterwards",
+        "With a PIN set, qFlipper has no access while the device is locked",
+        "BadUSB can change its USB name without a restart"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Display S3 (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.7/t-display-s3/bootloader.bin",
+          "sha256": "86d3e071e54a07e5542eaef5d8c64f20d06eaba8209e274df0b91521474e506d",
+          "size": 20864,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.7/t-display-s3/partition-table.bin",
+          "sha256": "34166f51efc5b253ab47b03e6183fb095b72058c065e29f9da233e08d2b9b935",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.7/t-display-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.7/t-display-s3/furi_esp32.bin",
+          "sha256": "8a48b700efe5f67853d8883d37736dcb90069eec660c607ffca5785e892ba854",
+          "size": 3800080,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x520000",
+          "url": "v2.4.0-own.7/t-display-s3/storage.bin",
+          "sha256": "a21b5f97d0dbfbf517214f4023e74aef50307dbe8d94474e045ecce15167f379",
+          "size": 11403264,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.6",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "New MrRobot theme in sdcard.zip",
+        "Shares its code with the new version for the T-Display S3, otherwise the same as own.5"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.6/t-embed-cc1101/bootloader.bin",
+          "sha256": "64d8841ecaafd9045b3bffe62d50af8319023fb08738b613f467ab1f319bde11",
+          "size": 23440,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.6/t-embed-cc1101/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.6/t-embed-cc1101/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.6/t-embed-cc1101/furi_esp32.bin",
+          "sha256": "8f4813d073e847fafe32bd8645e5e47599a22b3634064092547fe395ee707229",
+          "size": 3871712,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.6",
+      "board": "t-display-s3",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "First version for the T-Display S3: the whole system on the bare board",
+        "Two buttons give all the keys of a Flipper",
+        "11.4 MB of the flash take the place of the SD card",
+        "A CC1101, a PN532 or an infrared LED on the pins works as Sub-GHz, NFC and infrared",
+        "Not included: Doom and Wolf3D, sound, and updating over Wi-Fi"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Display S3 (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.6/t-display-s3/bootloader.bin",
+          "sha256": "86d3e071e54a07e5542eaef5d8c64f20d06eaba8209e274df0b91521474e506d",
+          "size": 20864,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.6/t-display-s3/partition-table.bin",
+          "sha256": "34166f51efc5b253ab47b03e6183fb095b72058c065e29f9da233e08d2b9b935",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.6/t-display-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.6/t-display-s3/furi_esp32.bin",
+          "sha256": "0e8a5d19f156be51e6af2f65b7c42ca354cf21fd26a2746b176659687dade591",
+          "size": 3799168,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x520000",
+          "url": "v2.4.0-own.6/t-display-s3/storage.bin",
+          "sha256": "a21b5f97d0dbfbf517214f4023e74aef50307dbe8d94474e045ecce15167f379",
+          "size": 11403264,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.5",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "Infrared: choose where signals are sent from (built-in or GPIO 43) and learned from (built-in, GPIO 44 or GPIO 43)",
+        "Bluetooth apps switch Wi-Fi off by themselves and it comes back when the app closes",
+        "ESP-NOW, nRF24 Wi-Fi scan and Mesh switch Bluetooth off by themselves and bring it back",
+        "FindMy Flipper no longer crashes the device when Wi-Fi is on or when its beacon was left active",
+        "Wi-Fi connects again after the ESP-NOW sniffer was used",
+        "Bluetooth no longer stays in memory after an app if it is off in settings"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.5/bootloader.bin",
+          "sha256": "64d8841ecaafd9045b3bffe62d50af8319023fb08738b613f467ab1f319bde11",
+          "size": 23440,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.5/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.5/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.5/furi_esp32.bin",
+          "sha256": "3f55349cefe8eec1018535c41c4b346bdb6883d63dc31b98a0c88a2bbbc3a1ba",
+          "size": 3871776,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.4",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "New full-screen colour boot animation",
+        "NFC comes back on its own if the chip did not answer at boot, no reboot needed",
+        "Leaving an NFC app no longer hangs when the card or chip is silent",
+        "A burst of notifications or timers can no longer freeze the buttons",
+        "Doom and the Sub-GHz spectrum no longer draw over a frame still being sent",
+        "The clock is saved every 30 minutes and before power-off",
+        "Damaged asset packs are skipped; a pack that crashes the boot twice is switched off",
+        "Horizontal menu styles scroll with a plain turn of the wheel"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.4/bootloader.bin",
+          "sha256": "64d8841ecaafd9045b3bffe62d50af8319023fb08738b613f467ab1f319bde11",
+          "size": 23440,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.4/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.4/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.4/furi_esp32.bin",
+          "sha256": "38ae4d93df04a6780251a532d62d847ce292724c6983d58ead89c9dc13e30d65",
+          "size": 3870592,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.3",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "T-FLIPPER custom Momentum port for LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16 MB flash, 8 MB PSRAM)",
+        "Custom T-FLIPPER boot splash on every start + own idle animation instead of the stock dolphin-and-TV one",
+        "Custom T-FLIPPER welcome slideshow; status bar no longer overlaps the intro text",
+        "SD pack animations (WatchDogs / DedSec, Momentum) added as uncompressed .bm frames; WatchDogs fonts and DedSec dolphin icons in sdcard.zip",
+        "Settings and clock persist across reboots (#7); encoder wheel selects IR codes (#6); PN532 reset/retry on boot (#8)",
+        "LED ring red/blue channels fixed; Dual Boot -> Online search downloads firmware (request buffer sized for GitHub redirect)",
+        "Flashes only ESP32-S3; legal CC1101 frequencies only (433/868/915 MHz, power within local rules)",
+        "Unpack sdcard.zip onto a FAT32 microSD card (SD root) — most apps need it",
+        "Based on Momentum T-Embed by ElicoftZ (base by Sor3nt), GPLv3; our changes are listed above"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.3/bootloader.bin",
+          "sha256": "190abcae78cf2d8530db0914d3ae4e524756da2fede1e2688edf87b3c5cb9f2a",
+          "size": 23440,
+          "description": "ESP32-S3 bootloader (offset 0x0000)"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.3/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Multiboot partition table (offset 0x8000)"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset (offset 0x10000)"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.3/furi_esp32.bin",
+          "sha256": "9f47a2cfd63ebf71a234334aab9c7e44312daf717d7d116a33de2914bbc794c3",
+          "size": 3871072,
+          "description": "Flipper OS (Momentum) firmware image (offset 0x20000)"
+        }
+      ]
+    }
+  ]
+}

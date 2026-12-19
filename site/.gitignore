@@ -1,0 +1,5 @@
+node_modules/
+dist/
+cad/
+# The images the site installs; the root .gitignore skips folders with this name.
+!public/releases/

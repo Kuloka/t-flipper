@@ -1,0 +1,183 @@
+import os
+
+MANIFEST_ROOTS = [
+    "components",
+    "applications",
+    "applications_user",
+]
+
+APP_SOURCE_OVERRIDES = {
+    "desktop": "applications",
+    "storage": "applications",
+}
+
+APPS = [
+    "input",
+    "notification",
+    "gui",
+    "dialogs",
+    "locale",
+    "cli",
+    "cli_vcp",
+    "storage",
+    "storage_start",
+    "power",
+    "power_start",
+    "power_settings",
+    "desktop_settings",
+    "loader",
+    "loader_start",
+    "namechanger_srv",
+    "spoofing_settings",
+    "notification_settings",
+    "system_settings",
+    "backup_settings",
+    "power_profiler",
+    "interface_settings",
+    "desktop",
+    "archive",
+    "about",
+    "bt_settings",
+    "example_apps_data",
+    "example_apps_assets",
+    "example_number_input",
+    "clock",
+    "bad_usb",
+    "subghz",
+    "cli_subghz",
+    "subghz_load_dangerous_settings",
+    "passport",
+    "nfc",
+    "infrared",
+    # 125 kHz RFID is NOT built: the T-Embed has NFC only, no LF antenna. The
+    # app would open, find no hardware and mislead. The archive keeps its
+    # .rfid tab, exactly as it already does for the unbuilt iButton app.
+    "wlan",
+    "wifi",
+    "wlan_prepare",
+    "ota_updater",
+    "streaming",
+    "nrf24",
+    "ble_spam",
+    "ble_detector",
+    "findmy",
+    "findmy_startup",
+    # Applies the custom Device Name at boot. The Momentum app has always
+    # written the name to NAMECHANGER_PATH and read it back to seed its own
+    # field, so the setting LOOKED like it stuck -- but this service, the only
+    # thing that ever applies it to the running device, was never in the build.
+    # The name therefore reverted on every boot and every deep-sleep wake.
+    "namechanger_srv",
+    "js_app",
+    "bruce_js_app",
+    "bruce_js_app_start",
+    "js_event_loop",
+    "js_gui",
+    "js_gui__loading",
+    "js_gui__empty_screen",
+    "js_gui__submenu",
+    "js_gui__text_input",
+    "js_gui__number_input",
+    "js_gui__button_panel",
+    "js_gui__popup",
+    "js_gui__button_menu",
+    "js_gui__menu",
+    "js_gui__vi_list",
+    "js_gui__byte_input",
+    "js_gui__text_box",
+    "js_gui__dialog",
+    "js_gui__file_picker",
+    "js_gui__widget",
+    "js_gui__icon",
+    "js_notification",
+    "js_math",
+    "js_storage",
+    "js_subghz",
+    "js_infrared",
+    "js_blebeacon",
+    # js_serial, js_gpio, js_i2c, js_spi excluded - need HAL porting
+]
+
+# Boards without NFC / IR hardware – exclude the corresponding apps
+_board = os.environ.get("FLIPPER_BOARD", "")
+_boards_without_nfc = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
+_boards_without_ir = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
+
+# Public release builds leave Dual Boot out of the image entirely. Hiding it in
+# settings is right for a personal build, but a released firmware should not
+# carry an app that reboots the board into other firmware at all -- and the
+# release partition table has no ota_0 for it to target anyway.
+_release_build = os.environ.get("MOMENTUM_RELEASE_BUILD", "") not in ("", "0")
+
+if _board in ("lilygo_t_embed_cc1101", "lilygo_t_display_s3"):
+    APPS.append("momentum_app")
+    # Standalone configurable macro controller. The T-Embed can expose it as
+    # either BLE HID or native USB HID; smaller C6 boards lack USB-OTG.
+    APPS.append("macro_pad")
+    # Passive WiFi/BLE/Sub-GHz scanner. It needs the T-Embed's PSRAM and
+    # onboard CC1101, so do not expose it on the smaller C6 targets.
+    APPS.append("wardriving")
+    # U2F speaks FIDO over USB HID, which needs the USB-OTG controller. Only the
+    # ESP32-S3 boards have one; the C6 boards have USB-Serial-JTAG only.
+    APPS.append("u2f")
+    # PMKID capture + probe-request flood menu app, built on the same WiFi HAL
+    # as wlan_app/wardriving.
+    APPS.append("marauder")
+    # Dual Boot needs the T-Embed flash layout; the T-Display S3 keeps its files
+    # in that space instead.
+    if not _release_build and _board == "lilygo_t_embed_cc1101":
+        # Dual Boot validates the dynamic multiboot layout at runtime.
+        APPS.append("dualboot")
+
+# Wolf3D shares Doom's requirements (PSRAM, ST7789 320xN, I2S speaker).
+# Doom läuft ebenfalls nur auf T-Embed (PSRAM + 16 MB Flash) — wird aber als
+# externer FAP gebaut (steht nicht in APPS), Block bleibt unten zur Klarheit.
+_boards_without_wolf3d = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
+
+if _board in _boards_without_nfc:
+    APPS = [a for a in APPS if a != "nfc"]
+
+# waveshare_c6_1.9: external CC1101 module wired up (pins in board_waveshare_c6_1.9.h,
+# BOARD_HAS_SUBGHZ=1) → SubGHz built in. 1.47 has no module → stays excluded.
+_boards_without_subghz = {"waveshare_c6_1.47"}
+
+# NRF24 plugs into the LORA slot (T-Embed CC1101). Boards without the slot
+# don't have the required pin defines.
+_boards_without_nrf24 = {
+    "waveshare_c6",
+    "waveshare_c6_1.9",
+    "waveshare_c6_1.47",
+    "lilygo_t_display_s3",
+}
+
+if _board in _boards_without_ir:
+    APPS = [a for a in APPS if a not in ("infrared", "js_infrared")]
+
+if _board in _boards_without_subghz:
+    APPS = [a for a in APPS if a not in ("subghz", "cli_subghz", "subghz_load_dangerous_settings", "js_subghz")]
+
+if _board in _boards_without_nrf24:
+    APPS = [a for a in APPS if a != "nrf24"]
+
+# NOTE: cli_vcp and dolphin look like easy RAM wins (~4KB stack each) but both
+# are hard-wired into the desktop service: desktop.c calls cli_vcp_enable/disable
+# directly (USB-Storage/qFlipper toggles) and lists "dolphin" in its `requires`
+# while opening RECORD_DOLPHIN. Dropping either breaks the link / hangs the UI,
+# so they stay. The real RAM wins are BLE-off (~68KB) + smaller WiFi buffers.
+
+# qFlipper and USB-Storage are no longer standalone apps — they live in the
+# desktop lock menu (applications/services/desktop). The menu gates them itself:
+# qFlipper / USB-Storage behind a compile-time USB-OTG check (ESP32-S3/S2 only).
+# So there is nothing to exclude here per board anymore.
+# Note: nothing installs the TinyUSB composite at boot — doing so would switch
+# the internal USB PHY to OTG and kill the USB-Serial-JTAG bridge that esptool
+# uses, breaking the next `./buildAndFlash_T-Embed.sh` cycle. The composite is
+# installed lazily, only when the user enables qFlipper / opens USB-Storage.
+
+if _board in _boards_without_wolf3d:
+    APPS = [a for a in APPS if a != "wolf3d"]
+# (wolf3d und doom stehen nicht in APPS — externer FAP-Pfad. Block bleibt für Klarheit.)
+
+EXTRA_EXT_APPS = []
+TARGET_HW = 32
+AUTORUN_APP = ""
