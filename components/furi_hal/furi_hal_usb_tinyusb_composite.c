@@ -18,6 +18,7 @@
 /* Low-level access to switch the internal USB FSLS PHY mux between the OTG
  * controller and the USB-Serial-JTAG controller (see composite_uninstall). */
 #include "hal/usb_serial_jtag_ll.h"
+#include "driver/usb_serial_jtag.h"
 
 #define TAG "FuriHalUsbComp"
 
@@ -413,9 +414,9 @@ void furi_hal_usb_composite_restore_serial_jtag(void) {
 
 bool furi_hal_usb_serial_jtag_host_seen(void) {
     if(s_installed) return false;
-    const bool seen = usb_serial_jtag_ll_get_intraw_mask() & USB_SERIAL_JTAG_INTR_SOF;
-    usb_serial_jtag_ll_clr_intsts_mask(USB_SERIAL_JTAG_INTR_SOF);
-    return seen;
+    /* Not the SOF bit itself: ESP-IDF's connection monitor clears it on every
+     * tick, right before a timer callback gets to look at it. */
+    return usb_serial_jtag_is_connected();
 }
 
 size_t furi_hal_usb_serial_jtag_read(uint8_t* buf, size_t len) {

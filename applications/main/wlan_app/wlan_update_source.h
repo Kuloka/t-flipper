@@ -1,11 +1,16 @@
 #pragma once
 
-#include <stdbool.h>
+/** Where updates over Wi-Fi come from. Kept in NVS, chosen in the menu. */
+typedef enum {
+    WlanUpdateSourceTFlipper, /**< this firmware, the default */
+    WlanUpdateSourceMomuntum, /**< the projects it is based on */
+    WlanUpdateSourceSor3nt,
+    WlanUpdateSourceCount,
+} WlanUpdateSource;
 
-/** Persisted (NVS) choice of OTA/SD-update source: Sor3nt-Upstream vs. der
- *  Momuntum-Fork. Wird von wlan_fw_update und wlan_sd_update genutzt (siehe
- *  wlan_*_set_source) sowie über die Settings-Scene geändert. Default (nie
- *  gesetzt) ist Momuntum. */
+WlanUpdateSource wlan_update_source_get(void);
+void wlan_update_source_set(WlanUpdateSource source);
+const char* wlan_update_source_name(WlanUpdateSource source);
 
-bool wlan_update_source_get_sor3nt(void);
-void wlan_update_source_set_sor3nt(bool use_sor3nt);
+/** Folder with version.txt and the files of the latest release. */
+const char* wlan_update_source_url(WlanUpdateSource source);

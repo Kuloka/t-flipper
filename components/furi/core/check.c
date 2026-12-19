@@ -12,6 +12,8 @@
 
 #include <esp_system.h>
 
+char furi_crash_message[48];
+
 // Forward declaration
 void furi_log_puts(const char* data);
 
@@ -60,6 +62,13 @@ FURI_NORETURN void __furi_crash_implementation(const char* message) {
     } else if(message == (const char*)__FURI_CHECK_MESSAGE_FLAG) {
         message = "furi_check failed";
     }
+
+    /* For the crash log: the panic handler cannot read strings in flash. */
+    size_t length = 0;
+    for(; length + 1 < sizeof(furi_crash_message) && message[length]; length++) {
+        furi_crash_message[length] = message[length];
+    }
+    furi_crash_message[length] = '\0';
 
     furi_log_puts("\r\n\033[0;31m[CRASH]");
     __furi_print_name(isr);

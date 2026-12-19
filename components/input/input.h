@@ -6,6 +6,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,6 +58,10 @@ typedef struct {
     InputKey key;
     InputType type;
 } InputEvent;
+
+/** true when the board has only two buttons, so that Left and Right take an
+ * extra step. Dialogs then accept Up and Down in their place. */
+bool input_is_two_buttons(void);
 
 /** Get human readable input key name
  * @param key - InputKey

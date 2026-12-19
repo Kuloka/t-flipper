@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import type { Key } from "../flipper/demo";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 /*
@@ -18,6 +19,8 @@ export interface Device {
   explode(amount: number, removed: (layer: number) => number): void;
   /** Position of a named point in the coordinates of `root`. */
   anchor(name: string, out: THREE.Vector3): THREE.Vector3;
+  /** The key under the pointer, if it points at one. */
+  pick(ray: THREE.Raycaster): Key | null;
   turnWheel?(angle: number): void;
   /** Brightness 0..1 of each of the 8 LEDs, and how much the glow faces the viewer. */
   leds?(level: (i: number) => number, failed: boolean, facing: number): void;
@@ -54,6 +57,8 @@ interface Options<L extends string> {
 export class Rig<L extends string> {
   readonly root = new THREE.Group();
   readonly layers = {} as Record<L, THREE.Group>;
+  /** What can be pressed. A function chooses by the point that was hit, in model coordinates. */
+  readonly touch: [THREE.Object3D, Key | ((at: THREE.Vector3) => Key)][] = [];
   private names: L[];
   private amount = 0;
 
@@ -111,6 +116,15 @@ export class Rig<L extends string> {
         const { layer, at } = point;
         const z = at[2] + (layers[layer] - middle) * this.amount;
         return out.set(at[0] - center.x, center.y - at[1], center.z - z);
+      },
+      pick: (ray) => {
+        let best: [number, Key] | null = null;
+        for (const [object, key] of this.touch) {
+          const hit = ray.intersectObject(object, true)[0];
+          if (!hit || (best && best[0] <= hit.distance)) continue;
+          best = [hit.distance, typeof key === "string" ? key : key(object.worldToLocal(hit.point.clone()))];
+        }
+        return best && best[1];
       },
       dispose: () => {
         this.root.traverse((o) => {

@@ -1,0 +1,9 @@
+App(
+    appid="pc_deck",
+    name="PC Deck",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="pc_deck_app",
+    stack_size=3 * 1024,
+    icon="A_PcDeck_14",
+    order=69,
+)

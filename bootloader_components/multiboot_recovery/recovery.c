@@ -1,5 +1,6 @@
 #include "sdkconfig.h"
 #include "layout.h"
+#include "logo.h"
 #include "bootloader_flash_priv.h"
 #include "esp_flash_partitions.h"
 #include "esp_log.h"
@@ -25,7 +26,7 @@ static bool write_verified(uint32_t address, void* data, void* check) {
            memcmp(data, check, MB_SECTOR_SIZE) == 0;
 }
 
-void bootloader_after_init(void) {
+static void recover_table(void) {
     if(bootloader_flash_read(MB_TABLE_ADDRESS, primary, sizeof(primary), false) != ESP_OK) return;
     if(!valid(primary)) {
         if(bootloader_flash_read(MB_BACKUP_ADDRESS, backup, sizeof(backup), false) != ESP_OK ||
@@ -50,3 +51,12 @@ void bootloader_after_init(void) {
     bootloader_flash_erase_sector(MB_PENDING_ADDRESS / MB_SECTOR_SIZE);
 }
 #endif
+
+void bootloader_after_init(void) {
+#ifdef CONFIG_MOMENTUM_BOOT_LOGO
+    boot_logo_show();
+#endif
+#ifdef CONFIG_MOMENTUM_MULTIBOOT
+    recover_table();
+#endif
+}

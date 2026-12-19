@@ -1349,7 +1349,14 @@ bool wlan_hal_is_user_enabled(void) {
     return s_user_enabled;
 }
 
+static volatile bool s_keep_for_apps = false;
+
+void wlan_hal_set_keep_for_apps(bool keep) {
+    s_keep_for_apps = keep;
+}
+
 void wlan_hal_suspend_user_radio(void) {
+    if(s_keep_for_apps && s_user_enabled && s_started) return;
     wlan_hal_cancel_boot_time_sync();
     wlan_hal_cancel_manual_time_sync();
     if(s_user_enabled) {

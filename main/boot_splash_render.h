@@ -8,6 +8,15 @@
 #define SPLASH_H           170
 #define SPLASH_DURATION_MS 1800
 
+typedef enum {
+    SplashDolphin,
+    SplashMrRobot,
+    SplashPicture,
+} SplashStyle;
+
+/** @param picture for SplashPicture: 40 bytes per row, lowest bit left, 1 = lit */
+void boot_splash_select(SplashStyle style, const uint8_t* picture);
+
 /** Prepare everything that depends on time only. Call once per frame. */
 void boot_splash_frame(uint32_t t_ms, const char* version);
 

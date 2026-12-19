@@ -1,3 +1,4 @@
+#include "furi_hal_screen.h"
 #include "furi_hal_spi.h"
 #include "furi_hal_spi_bus.h"
 
@@ -182,6 +183,13 @@ void furi_hal_spi_bus_handle_init(const FuriHalSpiBusHandle* handle) {
 
     furi_hal_spi_get_mutex(bus);
     if(mutable_handle->initialized) return;
+
+    /* The screen of a home-made board may sit on the pins meant for a radio. */
+    if(furi_hal_screen_uses_pin(handle->cs->pin) || furi_hal_screen_uses_pin(handle->sck->pin) ||
+       furi_hal_screen_uses_pin(handle->mosi->pin) || furi_hal_screen_uses_pin(handle->miso->pin)) {
+        ESP_LOGW(TAG, "SPI pins are taken by the screen");
+        return;
+    }
 
     if(!furi_hal_spi_bus_init_if_needed(bus, handle) || !furi_hal_spi_pin_valid(handle->cs)) {
         mutable_handle->initialized = false;

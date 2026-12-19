@@ -43,6 +43,8 @@ extern const Icon I_subtitle_hover_19x20;
 extern const Icon I_subtitle_text_19x5;
 extern const Icon A_Momentum_14;
 extern const Icon A_MacroPad_14;
+extern const Icon A_PcDeck_14;
+extern const Icon A_PhoneScreen_14;
 extern const Icon A_PowerProfiler_14;
 extern const Icon A_Bluetooth_14;
 extern const Icon A_Nrf24_14;

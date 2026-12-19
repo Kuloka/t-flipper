@@ -1,11 +1,14 @@
 #include "boot_splash_render.h"
 #include "boot_splash_dolphin.h"
+#include "boot_splash_mask.h"
+#include "../components/multiboot/boot_logo.h"
 
 #include <math.h>
 #include <stdbool.h>
 #include <string.h>
 
-/* A radio carrier comes in, gets decoded into the name, and what is left of the
+/* The bootloader left the name on the panel, unlit. A radio carrier comes in, gets
+ * decoded and lights the letters, and what is left of the
  * signal becomes the sea the dolphin jumps out of. The last frame is a still
  * that stays on screen until the desktop draws. */
 #define T_DECODE  380 /* the front starts turning the wave into letters */
@@ -14,18 +17,17 @@
 #define T_TAGLINE 950
 #define T_JUMP    950
 
-#define CELL     5 /* logo dot pitch */
-#define CELL_DOT 4
-#define LOGO_Y   30
+#define CELL     BOOT_LOGO_CELL
+#define CELL_DOT BOOT_LOGO_DOT
+#define LOGO_Y   BOOT_LOGO_Y
 #define TAG_Y    78
 #define CARRIER_Y (LOGO_Y + 7 * CELL / 2)
 #define SEA_Y    140
 
-static const char logo_text[] = "T-FLIPPER";
 static const char tag_text[] = "MOMENTUM PORT";
 
-#define LOGO_COLS ((int)(sizeof(logo_text) - 1) * 6 - 1)
-#define LOGO_X    ((SPLASH_W - LOGO_COLS * CELL + (CELL - CELL_DOT)) / 2)
+#define LOGO_COLS BOOT_LOGO_COLS
+#define LOGO_X    BOOT_LOGO_X
 #define TAG_X     ((SPLASH_W - ((int)(sizeof(tag_text) - 1) * 12 - 2)) / 2)
 
 typedef struct {
@@ -34,6 +36,8 @@ typedef struct {
 } Glyph;
 
 static const Glyph glyphs[] = {
+    {'H', {0x7F, 0x08, 0x08, 0x08, 0x7F}}, {'D', {0x7F, 0x41, 0x41, 0x41, 0x3E}},
+    {',', {0x00, 0x50, 0x30, 0x00, 0x00}},
     {'T', {0x01, 0x01, 0x7F, 0x01, 0x01}}, {'-', {0x08, 0x08, 0x08, 0x08, 0x08}},
     {'F', {0x7F, 0x09, 0x09, 0x09, 0x01}}, {'L', {0x7F, 0x40, 0x40, 0x40, 0x40}},
     {'I', {0x41, 0x41, 0x7F, 0x41, 0x41}}, {'P', {0x7F, 0x09, 0x09, 0x09, 0x06}},
@@ -59,6 +63,14 @@ static uint8_t glyph_column(char c, int col) {
 }
 
 #define DROPS 14
+
+static SplashStyle style = SplashDolphin;
+static const uint8_t* picture;
+
+void boot_splash_select(SplashStyle new_style, const uint8_t* new_picture) {
+    style = new_style == SplashPicture && !new_picture ? SplashDolphin : new_style;
+    picture = new_picture;
+}
 
 static struct {
     uint32_t t;
@@ -210,14 +222,14 @@ static void text(const Stripe* s, int x, int y, const char* str, int len, int px
 
 static void logo(const Stripe* s) {
     for(int c = 0; c < LOGO_COLS; c++) {
-        if(f.col_dy[c] == INT8_MIN) continue;
-        const uint8_t bits = glyph_column(logo_text[c / 6], c % 6);
+        const bool decoded = f.col_dy[c] != INT8_MIN;
+        const uint8_t bits = boot_logo[c];
         for(int r = 0; r < 7; r++) {
             if(!(bits >> r & 1)) continue;
             /* Rows scatter differently, so letters assemble instead of sliding. */
-            const int dy = f.col_dy[c] * (4 + (r * 3 + c) % 5) / 6;
+            const int dy = decoded ? f.col_dy[c] * (4 + (r * 3 + c) % 5) / 6 : 0;
             fill(s, LOGO_X + c * CELL, LOGO_Y + r * CELL + dy, CELL_DOT, CELL_DOT,
-                 amber(255, f.col_hot[c]));
+                 decoded ? amber(255, f.col_hot[c]) : amber(BOOT_LOGO_DIM, 0));
         }
     }
 }
@@ -240,16 +252,99 @@ static void dolphin(const Stripe* s) {
     }
 }
 
+static uint32_t noise(uint32_t v) {
+    v ^= v >> 15;
+    v *= 0x2C1B3C6D;
+    v ^= v >> 12;
+    v *= 0x297A2D39;
+    return v ^ v >> 15;
+}
+
+/* The bootloader's letters, torn sideways by `tear` pixels at most. */
+static void torn_logo(const Stripe* s, int tear, uint16_t color) {
+    for(int r = 0; r < 7; r++) {
+        const int dx = tear ? (int)(noise(f.t / 60 * 31 + r) % (2 * tear + 1)) - tear : 0;
+        for(int c = 0; c < LOGO_COLS; c++) {
+            if(!(boot_logo[c] >> r & 1)) continue;
+            fill(s, LOGO_X + c * CELL + dx, LOGO_Y + r * CELL, CELL_DOT, CELL_DOT, color);
+        }
+    }
+}
+
+/* Somebody takes over the broadcast: the logo tears, noise, the mask. */
+static const char hello_text[] = "HELLO, FRIEND.";
+
+static void mr_robot(const Stripe* s) {
+    const float lost = progress(f.t, 150, 420);
+    const float found = progress(f.t, 480, 900);
+    if(found <= 0) torn_logo(s, (int)(lost * 60), amber(70 + (int)(lost * 185), 0));
+
+    /* Snow in blocks of 2x2, thick between the two pictures. */
+    const uint32_t snow = (uint32_t)(255 * (found > 0 ? 0.55f * (1 - found) : 0.55f * lost));
+    const uint32_t seed = f.t / 33 * 7919;
+    for(int row = 0; row < s->rows; row++) {
+        const int y = s->y0 + row;
+        uint16_t* line = s->out + row * SPLASH_W;
+        if(found > 0 && y < MASK_H * 2) {
+            int dx = 0;
+            if(found < 1 && noise(seed + y / 10) % 100 < (uint32_t)(70 * (1 - found))) {
+                dx = (int)(noise(seed + y / 10 + 500) % 49) - 24;
+            }
+            const uint8_t* bits = mask_picture + y / 2 * (MASK_W / 8);
+            for(int x = 0; x < MASK_W * 2; x++) {
+                const int at = (SPLASH_W - MASK_W * 2) / 2 + x + dx;
+                if(at >= 0 && at < SPLASH_W && bits[x / 16] >> (x / 2 % 8) & 1) {
+                    line[at] = amber(255, 0);
+                }
+            }
+        }
+        if(!snow) continue;
+        for(int x = 0; x < SPLASH_W; x++) {
+            if((noise(seed + (uint32_t)(y / 2 * SPLASH_W + x / 2)) & 255) < snow) {
+                line[x] = amber(200, 0);
+            }
+        }
+    }
+
+    const int len = (int)sizeof(hello_text) - 1;
+    const int typed = (int)(progress(f.t, 900, 1500) * len + 0.01f);
+    const int x = (SPLASH_W - (len * 12 - 2)) / 2;
+    text(s, x, 142, hello_text, typed, 2, amber(255, 0));
+    if(f.t >= 900) fill(s, x + typed * 12, 142, 8, 14, amber(255, 0));
+}
+
+/* Your picture condenses out of the logo, pixel by pixel. */
+static void own_picture(const Stripe* s) {
+    const uint32_t shown = (uint32_t)(256 * progress(f.t, 100, 900));
+    if(shown < 256) torn_logo(s, 0, amber(BOOT_LOGO_DIM * (256 - shown) / 256, 0));
+    for(int row = 0; row < s->rows; row++) {
+        const int y = s->y0 + row;
+        const uint8_t* bits = picture + y * (SPLASH_W / 8);
+        for(int x = 0; x < SPLASH_W; x++) {
+            if((noise((uint32_t)(y * SPLASH_W + x)) & 255) >= shown) continue;
+            s->out[row * SPLASH_W + x] = bits[x / 8] >> (x % 8) & 1 ? amber(255, 0) : 0;
+        }
+    }
+}
+
 void boot_splash_render(int y0, int rows, uint16_t* out) {
     const Stripe s = {y0, rows, out};
     memset(out, 0, (size_t)rows * SPLASH_W * sizeof(uint16_t));
+    if(style == SplashMrRobot) {
+        mr_robot(&s);
+        return;
+    }
+    if(style == SplashPicture) {
+        own_picture(&s);
+        return;
+    }
 
+    logo(&s);
     trace(&s, f.ghost, amber(70, 0));
     trace(&s, f.carrier, amber(255, 60));
     if(f.front >= 0 && f.front < SPLASH_W && f.t < T_DECODED) {
         fill(&s, f.front, LOGO_Y - 12, 2, 7 * CELL + 24, amber(255, 255));
     }
-    logo(&s);
 
     text(&s, TAG_X, TAG_Y, tag_text, f.tag_chars, 2, rgb(150, 150, 150));
     if(f.cursor) fill(&s, TAG_X + f.tag_chars * 12, TAG_Y, 8, 14, amber(255, 0));

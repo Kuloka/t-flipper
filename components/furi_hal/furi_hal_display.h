@@ -28,6 +28,16 @@ void furi_hal_display_init(void);
  */
 void furi_hal_display_commit(const uint8_t* data, uint32_t size);
 
+/** Shown over the UI by boards whose two buttons switch between directions */
+typedef enum {
+    FuriHalDisplayHintNone,
+    FuriHalDisplayHintUpright, /**< the buttons mean Up and Down */
+    FuriHalDisplayHintSideways, /**< the buttons mean Left and Right */
+} FuriHalDisplayHint;
+
+/** Show or hide the hint. Redraws the last frame, so it needs no GUI update. */
+void furi_hal_display_set_hint(FuriHalDisplayHint value);
+
 /** Set display backlight brightness
  *
  * @param      brightness  brightness level [0-255]

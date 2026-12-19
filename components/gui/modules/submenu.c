@@ -1,4 +1,5 @@
 #include "submenu.h"
+#include "glide.h"
 
 #include <assets_icons.h>
 #include "../elements.h"
@@ -10,6 +11,7 @@ struct Submenu {
     View* view;
 
     FuriTimer* locked_timer;
+    FuriTimer* glide_timer;
 };
 
 typedef struct {
@@ -80,6 +82,8 @@ typedef struct {
     size_t position;
     size_t window_position;
 
+    Glide glide;
+
     bool locked_message_visible;
     bool is_vertical;
     bool header_centered;
@@ -101,87 +105,74 @@ static void submenu_view_draw_callback(Canvas* canvas, void* _model) {
     uint8_t item_width = canvas_width(canvas) - 5;
 
     canvas_clear(canvas);
+    canvas_set_font(canvas, FontSecondary);
 
-    if(!furi_string_empty(model->header)) {
+    const bool has_header = !furi_string_empty(model->header);
+    const int32_t y_offset = has_header ? item_height : 0;
+    const int32_t area = (int32_t)submenu_items_on_screen(model) * item_height;
+    const int32_t scroll = (int32_t)model->window_position * item_height + model->glide.window;
+
+    int32_t row = 0;
+    SubmenuItemArray_it_t it;
+    for(SubmenuItemArray_it(it, model->items); !SubmenuItemArray_end_p(it);
+        SubmenuItemArray_next(it), row += item_height) {
+        if(row <= scroll - item_height || row >= scroll + area) continue;
+        const SubmenuItem* item = SubmenuItemArray_cref(it);
+        const int32_t y = y_offset + row - scroll;
+
+        if(item->is_separator) {
+            // Schmale horizontale Linie quer durch die Item-Zeile.
+            canvas_draw_line(canvas, 4, y + item_height / 2, item_width - 4, y + item_height / 2);
+            continue;
+        }
+
+        if(item->locked) {
+            canvas_draw_icon(canvas, item_width - 10, y + item_height - 12, &I_Lock_7x8);
+        }
+
+        FuriString* disp_str = furi_string_alloc_set(item->label);
+        elements_string_fit_width(canvas, disp_str, item_width - (item->locked ? 21 : 11));
+        if(item->centered) {
+            canvas_draw_str_aligned(
+                canvas,
+                item_width / 2,
+                y + item_height - 4,
+                AlignCenter,
+                AlignBottom,
+                furi_string_get_cstr(disp_str));
+        } else {
+            canvas_draw_str(canvas, 6, y + item_height - 4, furi_string_get_cstr(disp_str));
+        }
+        furi_string_free(disp_str);
+    }
+
+    if(model->position < SubmenuItemArray_size(model->items) &&
+       !SubmenuItemArray_cget(model->items, model->position)->is_separator) {
+        elements_invert_row(
+            canvas,
+            y_offset + (int32_t)model->position * item_height + model->glide.select - scroll + 1,
+            item_width,
+            item_height - 2);
+    }
+
+    if(has_header) {
+        /* rows on the move pass under it */
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_box(canvas, 0, 0, canvas_width(canvas), y_offset);
+        canvas_set_color(canvas, ColorBlack);
         canvas_set_font(canvas, FontPrimary);
         if(model->header_centered) {
             canvas_draw_str_aligned(
-                 canvas,
-                 canvas_width(canvas) / 2,
-                 11,
+                canvas,
+                canvas_width(canvas) / 2,
+                11,
                 AlignCenter,
                 AlignBottom,
                 furi_string_get_cstr(model->header));
         } else {
             canvas_draw_str(canvas, 4, 11, furi_string_get_cstr(model->header));
         }
-    }
-
-    canvas_set_font(canvas, FontSecondary);
-
-    size_t position = 0;
-    SubmenuItemArray_it_t it;
-    for(SubmenuItemArray_it(it, model->items); !SubmenuItemArray_end_p(it);
-        SubmenuItemArray_next(it)) {
-        const size_t item_position = position - model->window_position;
-        const size_t items_on_screen = submenu_items_on_screen(model);
-        uint8_t y_offset = furi_string_empty(model->header) ? 0 : item_height;
-        bool is_locked = SubmenuItemArray_cref(it)->locked;
-
-        if(item_position < items_on_screen) {
-            if(SubmenuItemArray_cref(it)->is_separator) {
-                // Schmale horizontale Linie quer durch die Item-Zeile.
-                canvas_set_color(canvas, ColorBlack);
-                uint8_t cy = y_offset + (item_position * item_height) + item_height / 2;
-                canvas_draw_line(canvas, 4, cy, item_width - 4, cy);
-                position++;
-                continue;
-            }
-
-            if(position == model->position) {
-                canvas_set_color(canvas, ColorBlack);
-                elements_slightly_rounded_box(
-                    canvas,
-                    0,
-                    y_offset + (item_position * item_height) + 1,
-                    item_width,
-                    item_height - 2);
-                canvas_set_color(canvas, ColorWhite);
-            } else {
-                canvas_set_color(canvas, ColorBlack);
-            }
-
-            if(is_locked) {
-                canvas_draw_icon(
-                    canvas,
-                    item_width - 10,
-                    y_offset + (item_position * item_height) + item_height - 12,
-                    &I_Lock_7x8);
-            }
-
-            FuriString* disp_str = furi_string_alloc_set(SubmenuItemArray_cref(it)->label);
-            elements_string_fit_width(canvas, disp_str, item_width - (is_locked ? 21 : 11));
-
-            if(SubmenuItemArray_cref(it)->centered) {
-                canvas_draw_str_aligned(
-                    canvas,
-                    item_width / 2,
-                    y_offset + (item_position * item_height) + item_height - 4,
-                    AlignCenter,
-                    AlignBottom,
-                    furi_string_get_cstr(disp_str));
-            } else {
-                canvas_draw_str(
-                    canvas,
-                    6,
-                    y_offset + (item_position * item_height) + item_height - 4,
-                    furi_string_get_cstr(disp_str));
-            }
-
-            furi_string_free(disp_str);
-        }
-
-        position++;
+        canvas_set_font(canvas, FontSecondary);
     }
 
     elements_scrollbar(canvas, model->position, SubmenuItemArray_size(model->items));
@@ -266,6 +257,14 @@ void submenu_timer_callback(void* context) {
         submenu->view, SubmenuModel * model, { model->locked_message_visible = false; }, true);
 }
 
+static void submenu_glide_timer_callback(void* context) {
+    Submenu* submenu = context;
+    bool more = false;
+    with_view_model(
+        submenu->view, SubmenuModel * model, { more = glide_advance(&model->glide); }, true);
+    if(more) furi_timer_start(submenu->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
+}
+
 Submenu* submenu_alloc(void) {
     Submenu* submenu = malloc(sizeof(Submenu));
     submenu->view = view_alloc();
@@ -275,6 +274,8 @@ Submenu* submenu_alloc(void) {
     view_set_input_callback(submenu->view, submenu_view_input_callback);
 
     submenu->locked_timer = furi_timer_alloc(submenu_timer_callback, FuriTimerTypeOnce, submenu);
+    submenu->glide_timer =
+        furi_timer_alloc(submenu_glide_timer_callback, FuriTimerTypeOnce, submenu);
 
     with_view_model(
         submenu->view,
@@ -293,6 +294,8 @@ Submenu* submenu_alloc(void) {
 void submenu_free(Submenu* submenu) {
     furi_check(submenu);
 
+    furi_timer_stop(submenu->glide_timer);
+    furi_timer_free(submenu->glide_timer);
     with_view_model(
         submenu->view,
         SubmenuModel * model,
@@ -520,6 +523,7 @@ void submenu_set_selected_item(Submenu* submenu, uint32_t index) {
 
             model->position = position;
             model->window_position = position;
+            model->glide = (Glide){0};
 
             if(model->window_position > 0) {
                 model->window_position -= 1;
@@ -545,12 +549,15 @@ static bool submenu_item_at_is_separator(SubmenuModel* model, size_t pos) {
 }
 
 void submenu_process_up(Submenu* submenu) {
+    bool moving = false;
     with_view_model(
         submenu->view,
         SubmenuModel * model,
         {
             const size_t items_on_screen = submenu_items_on_screen(model);
             const size_t items_size = SubmenuItemArray_size(model->items);
+            const size_t position = model->position;
+            const size_t window = model->window_position;
 
             // Mindestens einmal nach oben bewegen, dann eventuelle Separators
             // überspringen. Bei Wraparound von oben nach unten dasselbe.
@@ -571,17 +578,29 @@ void submenu_process_up(Submenu* submenu) {
                 }
                 if(!submenu_item_at_is_separator(model, model->position)) break;
             }
+            glide_moved(
+                &model->glide,
+                position,
+                model->position,
+                window,
+                model->window_position,
+                model->is_vertical ? 12 : 16);
+            moving = glide_is_moving(&model->glide);
         },
         true);
+    if(moving) furi_timer_start(submenu->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
 }
 
 void submenu_process_down(Submenu* submenu) {
+    bool moving = false;
     with_view_model(
         submenu->view,
         SubmenuModel * model,
         {
             const size_t items_on_screen = submenu_items_on_screen(model);
             const size_t items_size = SubmenuItemArray_size(model->items);
+            const size_t position = model->position;
+            const size_t window = model->window_position;
 
             for(size_t step = 0; step < items_size; ++step) {
                 if(model->position < items_size - 1) {
@@ -596,8 +615,17 @@ void submenu_process_down(Submenu* submenu) {
                 }
                 if(!submenu_item_at_is_separator(model, model->position)) break;
             }
+            glide_moved(
+                &model->glide,
+                position,
+                model->position,
+                window,
+                model->window_position,
+                model->is_vertical ? 12 : 16);
+            moving = glide_is_moving(&model->glide);
         },
         true);
+    if(moving) furi_timer_start(submenu->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
 }
 
 void submenu_process_ok(Submenu* submenu, InputType input_type) {
@@ -691,6 +719,7 @@ void submenu_set_orientation(Submenu* submenu, ViewOrientation orientation) {
 
             model->position = position;
             model->window_position = position;
+            model->glide = (Glide){0};
 
             if(model->window_position > 0) {
                 model->window_position -= 1;

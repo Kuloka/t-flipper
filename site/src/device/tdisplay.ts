@@ -23,7 +23,7 @@ export async function loadTDisplay(screen: THREE.Texture): Promise<Device> {
   });
   const pcb = solid("#1f2825", 0.5);
   const chip = solid("#0f1013", 0.35);
-  await rig.load(modelUrl, {
+  const meshes = await rig.load(modelUrl, {
     glass: ["display", solid("#050506", 0.1)],
     shell: ["shell", solid("#26292d", 0.5)],
     pcb_board: ["board", pcb],
@@ -33,7 +33,10 @@ export async function loadTDisplay(screen: THREE.Texture): Promise<Device> {
     pcb_button: ["board", solid("#d5d8db", 0.4, 0.4)],
     pcb_connector: ["board", solid("#d9d4c7", 0.55)],
   });
-  rig.add("display", picture(screen, 43), 3.2, 0, -6.46);
+  rig.touch.push(
+    [rig.add("display", picture(screen, 43), 3.2, 0, -6.46), "ok"],
+    [meshes.pcb_button, (at) => (at.y < 0 ? "up" : "down")], // BOOT on top, KEY below
+  );
   rig.block("display", solid("#b9c0c5", 0.35, 0.6), [47, 24.4, 1.4], [1.6, 0, -4.1], 0.3);
 
   // Gold rings of the two pin rows, on both sides of the board.

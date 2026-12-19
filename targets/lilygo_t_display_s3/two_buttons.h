@@ -3,16 +3,14 @@
  * Six Flipper keys out of two buttons. Pure logic, no hardware access, so
  * tests/host/two_buttons_test.c can run it on a PC.
  *
- *   BOOT click                  Down
- *   BOOT hold                   Up, repeating
- *   KEY  click                  Ok
- *   KEY  hold                   Back (hold on: long Back)
- *   hold BOOT, click KEY        Right (click again to repeat)
- *   hold KEY, click BOOT        Left  (click again to repeat)
- *   hold both                   long Ok
+ *              BOOT          KEY
+ *   click      Up            Down
+ *   hold       Back          Ok
+ *   both, click    the pair becomes Left / Right, or Up / Down again
+ *   both, hold     long Ok
  *
- * "Hold X, click Y" counts only while X has not yet reached its own hold time;
- * after the first click X may stay down as long as needed.
+ * Holding BOOT on gives a long Back. Arrows are sent on release: until then a
+ * press may still turn into a hold or into both buttons.
  */
 
 #pragma once
@@ -20,9 +18,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define TWO_BTN_HOLD_MS      400U /* hold BOOT: Up, hold KEY: Back */
-#define TWO_BTN_BOTH_MS      500U /* hold both: long Ok */
-#define TWO_BTN_REPEAT_MS    150U
+#define TWO_BTN_HOLD_MS      350U
+#define TWO_BTN_BOTH_MS      500U
 #define TWO_BTN_BACK_LONG_MS 1200U
 
 typedef enum {
@@ -38,6 +35,7 @@ typedef enum {
     TwoBtnShort, /* a whole click: press, short, release */
     TwoBtnLong, /* press, long; stays down until TwoBtnRelease */
     TwoBtnRelease,
+    TwoBtnAxis, /* the pair changed direction; key is not used */
 } TwoBtnEvent;
 
 typedef void (*TwoBtnEmit)(void* ctx, TwoBtnKey key, TwoBtnEvent event);
@@ -45,24 +43,18 @@ typedef void (*TwoBtnEmit)(void* ctx, TwoBtnKey key, TwoBtnEvent event);
 typedef enum {
     TwoBtnIdle,
     TwoBtnSingle, /* one button down, nothing decided */
-    TwoBtnHeld, /* one button passed its hold time */
-    TwoBtnBoth, /* second button down, nothing decided */
-    TwoBtnChord, /* at least one chord click done, first button still down */
+    TwoBtnHeld, /* BOOT passed its hold time, may become a long Back */
+    TwoBtnBoth, /* both down, nothing decided */
     TwoBtnOkLong, /* both held */
     TwoBtnDrain, /* finished, waiting for both to come up */
 } TwoBtnState;
 
-enum {
-    TwoBtnBoot = 0,
-    TwoBtnKeyPin = 1,
-};
-
 typedef struct {
     TwoBtnState state;
-    uint8_t first; /* the button that went down first */
+    bool key_first; /* the button of TwoBtnSingle: KEY, not BOOT */
+    bool sideways;
     bool back_long;
     uint32_t since;
-    uint32_t last_repeat;
 } TwoButtons;
 
 static inline void two_buttons_step(
@@ -72,81 +64,61 @@ static inline void two_buttons_step(
     uint32_t now,
     TwoBtnEmit emit,
     void* ctx) {
-    const bool down[2] = {boot, key};
-    const bool first = down[b->first];
-    const bool second = down[b->first ^ 1];
+    const uint32_t held = now - b->since;
 
     switch(b->state) {
     case TwoBtnIdle:
         if(!boot && !key) break;
-        b->first = boot ? TwoBtnBoot : TwoBtnKeyPin;
+        b->key_first = !boot;
         b->since = now;
         b->state = (boot && key) ? TwoBtnBoth : TwoBtnSingle;
         break;
 
     case TwoBtnSingle:
-        if(second) {
+        if(boot && key) {
             b->since = now;
-            b->state = first ? TwoBtnBoth : TwoBtnDrain;
-        } else if(!first) {
-            emit(ctx, b->first == TwoBtnBoot ? TwoBtnKeyDown : TwoBtnKeyOk, TwoBtnShort);
-            b->state = TwoBtnIdle;
-        } else if(now - b->since >= TWO_BTN_HOLD_MS) {
-            emit(ctx, b->first == TwoBtnBoot ? TwoBtnKeyUp : TwoBtnKeyBack, TwoBtnShort);
-            b->last_repeat = now;
+            b->state = TwoBtnBoth;
+        } else if(!(b->key_first ? key : boot)) {
+            const TwoBtnKey up = b->sideways ? TwoBtnKeyLeft : TwoBtnKeyUp;
+            const TwoBtnKey down = b->sideways ? TwoBtnKeyRight : TwoBtnKeyDown;
+            emit(ctx, b->key_first ? down : up, TwoBtnShort);
+            b->state = TwoBtnIdle; /* the other one may be down already */
+        } else if(held >= TWO_BTN_HOLD_MS) {
+            emit(ctx, b->key_first ? TwoBtnKeyOk : TwoBtnKeyBack, TwoBtnShort);
             b->back_long = false;
-            b->state = TwoBtnHeld;
+            b->state = b->key_first ? TwoBtnDrain : TwoBtnHeld;
         }
         break;
 
     case TwoBtnHeld:
-        if(!first) {
+        if(!boot) {
             if(b->back_long) emit(ctx, TwoBtnKeyBack, TwoBtnRelease);
-            b->state = second ? TwoBtnDrain : TwoBtnIdle;
-        } else if(b->first == TwoBtnBoot) {
-            if(now - b->last_repeat >= TWO_BTN_REPEAT_MS) {
-                b->last_repeat = now;
-                emit(ctx, TwoBtnKeyUp, TwoBtnShort);
-            }
-        } else if(!b->back_long && now - b->since >= TWO_BTN_BACK_LONG_MS) {
+            b->state = TwoBtnDrain;
+        } else if(!b->back_long && held >= TWO_BTN_BACK_LONG_MS) {
             b->back_long = true;
             emit(ctx, TwoBtnKeyBack, TwoBtnLong);
         }
         break;
 
     case TwoBtnBoth:
-        if(first && second) {
-            if(now - b->since >= TWO_BTN_BOTH_MS) {
-                emit(ctx, TwoBtnKeyOk, TwoBtnLong);
-                b->state = TwoBtnOkLong;
-            }
-            break;
-        }
-        emit(ctx, b->first == TwoBtnBoot ? TwoBtnKeyRight : TwoBtnKeyLeft, TwoBtnShort);
-        if(first) {
-            b->state = TwoBtnChord;
-        } else {
-            b->state = second ? TwoBtnDrain : TwoBtnIdle;
-        }
-        break;
-
-    case TwoBtnChord:
-        if(second) {
-            b->since = now;
-            b->state = first ? TwoBtnBoth : TwoBtnDrain;
-        } else if(!first) {
-            b->state = TwoBtnIdle;
+        if(!boot || !key) {
+            b->sideways = !b->sideways;
+            emit(ctx, TwoBtnKeyOk, TwoBtnAxis);
+            b->state = TwoBtnDrain;
+        } else if(held >= TWO_BTN_BOTH_MS) {
+            emit(ctx, TwoBtnKeyOk, TwoBtnLong);
+            b->state = TwoBtnOkLong;
         }
         break;
 
     case TwoBtnOkLong:
-        if(first && second) break;
+        if(boot && key) break;
         emit(ctx, TwoBtnKeyOk, TwoBtnRelease);
-        b->state = (first || second) ? TwoBtnDrain : TwoBtnIdle;
+        b->state = TwoBtnDrain;
         break;
 
     case TwoBtnDrain:
-        if(!first && !second) b->state = TwoBtnIdle;
+        if(!boot && !key) b->state = TwoBtnIdle;
         break;
     }
 }

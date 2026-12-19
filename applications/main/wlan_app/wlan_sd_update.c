@@ -1,4 +1,5 @@
 #include "wlan_sd_update.h"
+#include <momentum/inflate.h>
 
 #include <boards/board.h>
 #include <furi.h>
@@ -16,7 +17,6 @@
 #include <esp_http_client.h>
 #include <esp_crt_bundle.h>
 #include <esp_heap_caps.h>
-#include <miniz.h>
 
 // Backlight forced on for the duration of the sync, then back to automatic --
 // same pair ota_updater.c's own long-running WiFi worker uses.
@@ -561,9 +561,7 @@ static bool sd_update_write_entry(
     if(method == 0) { // STORE
         ok = csize == 0 || storage_file_write(sink.out, *cbuf, csize) == csize;
     } else if(method == 8) { // DEFLATE, raw
-        size_t in_size = csize;
-        ok = tinfl_decompress_mem_to_callback(*cbuf, &in_size, zip_put_buf, &sink, 0) != 0 &&
-             sink.ok;
+        ok = inflate_to_callback(*cbuf, csize, false, zip_put_buf, &sink) && sink.ok;
     } else {
         ok = false;
     }

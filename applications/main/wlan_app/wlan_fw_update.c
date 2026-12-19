@@ -1,4 +1,5 @@
 #include "wlan_fw_update.h"
+#include "wlan_fw_version.h"
 
 #include <boards/board.h>
 #include <furi.h>
@@ -16,12 +17,8 @@
 #include <wifi/wlan_hal.h>
 
 #define FW_UPDATE_TAG "WlanFwUpdate"
-// Muss mit dem Release-Layout übereinstimmen (siehe auch wlan_sd_update.c).
-// Zwei wählbare Quellen (siehe wlan_fw_update_set_source): das Sor3nt-Upstream
-// und der Momuntum-Fork, beide im selben Release-Layout gehostet.
-#define FW_BASE_URL_SOR3NT "https://sor3nt.github.io/release/t-embed/latest"
-#define FW_BASE_URL_MOMUNTUM \
-    "https://elicoftz.github.io/Momuntum_Flipper_For_T_Embed/release/t-embed/latest"
+// All sources have the same layout: version.txt and furi_esp32.bin in one folder.
+// Ours comes from site/tools/add_momentum_release.py.
 // FW-Marker (/ext/.fw_version) und Staging-Pfad (/ext/update/furi_esp32.bin)
 // kommen aus fw_ota.h — derselbe Ort, den auch der RPC-/qT-Embed-Updater nutzt.
 // Autoritativ fuer "FW aktuell?" ist FURI_ESP32_VERSION (toolbox/fw_version.h),
@@ -41,12 +38,12 @@ struct WlanFwUpdate {
     volatile uint32_t bytes_done;
     volatile uint32_t bytes_total;
     char remote_version[32];
-    char err[64];
-    bool source_sor3nt; // false = Momuntum (Default), true = Sor3nt-Upstream
+    char err[96];
+    WlanUpdateSource source;
 };
 
 static const char* fw_base_url(const WlanFwUpdate* u) {
-    return u->source_sor3nt ? FW_BASE_URL_SOR3NT : FW_BASE_URL_MOMUNTUM;
+    return wlan_update_source_url(u->source);
 }
 
 static void fw_fail(WlanFwUpdate* u, const char* msg) {
@@ -138,7 +135,7 @@ static void fw_check_task(void* arg) {
         if(u->cancel) {
             u->phase = FwUpdateIdle;
         } else {
-            fw_fail(u, "version.txt fetch failed");
+            fw_fail(u, "No answer from the update server. Check the Wi-Fi.");
         }
         fw_finish(u);
         return;
@@ -153,8 +150,18 @@ static void fw_check_task(void* arg) {
     // falls ein Release-Binary eine abweichende einkompilierte Version traegt.
     bool have_local = fw_ota_marker_read(local, sizeof(local));
 
-    bool up_to_date = remote[0] != '\0' && (strcmp(remote, FURI_ESP32_VERSION) == 0 ||
-                                            (have_local && strcmp(remote, local) == 0));
+    bool up_to_date;
+    if(u->source == WlanUpdateSourceTFlipper) {
+        if(!fw_version_own(remote)) { // a login page of the network, for example
+            fw_fail(u, "The answer is not a version. Does the Wi-Fi need a login?");
+            fw_finish(u);
+            return;
+        }
+        up_to_date = !fw_version_is_newer(remote, FURI_ESP32_VERSION);
+    } else {
+        up_to_date = remote[0] != '\0' && (strcmp(remote, FURI_ESP32_VERSION) == 0 ||
+                                           (have_local && strcmp(remote, local) == 0));
+    }
 
     u->phase = up_to_date ? FwUpdateUpToDate : FwUpdateAvailable;
     fw_finish(u);
@@ -333,8 +340,8 @@ void wlan_fw_update_sync_marker(void) {
     fw_ota_marker_sync();
 }
 
-void wlan_fw_update_set_source(WlanFwUpdate* u, bool use_sor3nt) {
-    u->source_sor3nt = use_sor3nt;
+void wlan_fw_update_set_source(WlanFwUpdate* u, WlanUpdateSource source) {
+    u->source = source;
 }
 
 WlanFwUpdate* wlan_fw_update_alloc(void) {
@@ -349,7 +356,7 @@ WlanFwUpdate* wlan_fw_update_alloc(void) {
     u->bytes_total = 0;
     u->remote_version[0] = '\0';
     u->err[0] = '\0';
-    u->source_sor3nt = false;
+    u->source = WlanUpdateSourceTFlipper;
     return u;
 }
 
@@ -374,8 +381,8 @@ static void fw_start_task(WlanFwUpdate* u, TaskFunction_t fn, const char* name) 
 void wlan_fw_update_check_start(WlanFwUpdate* u) {
     u->percent = 0;
 #if BOARD_STORAGE_FLASH
-    /* Both sources hold T-Embed images, and there is no second firmware slot. */
-    fw_fail(u, "Update over USB");
+    /* The files take the place of the second firmware slot. */
+    fw_fail(u, "This board has no room for a second firmware. Update it from the site over USB.");
     return;
 #endif
     fw_start_task(u, fw_check_task, "WlanFwChk");

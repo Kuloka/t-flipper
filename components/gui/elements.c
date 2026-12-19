@@ -478,6 +478,16 @@ void elements_slightly_rounded_box(
     canvas_draw_rbox(canvas, x, y, width, height, 1);
 }
 
+void elements_invert_row(Canvas* canvas, int32_t y, size_t width, size_t height) {
+    furi_check(canvas);
+    /* Every pixel once, or it would turn back: an rbox draws some of them twice. */
+    canvas_set_color(canvas, ColorXOR);
+    canvas_draw_box(canvas, 0, y + 1, width, height - 2);
+    canvas_draw_box(canvas, 1, y, width - 2, 1);
+    canvas_draw_box(canvas, 1, y + height - 1, width - 2, 1);
+    canvas_set_color(canvas, ColorBlack);
+}
+
 void elements_bold_rounded_frame(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t height) {
     furi_check(canvas);
 

@@ -1,3 +1,4 @@
+#include "furi_hal_light.h"
 #include "furi_hal_subghz.h"
 #include "furi_hal_subghz_i.h"
 
@@ -638,6 +639,10 @@ float furi_hal_subghz_get_rssi(void) {
     } else {
         rssi = (rssi / 2.0f) - 74.0f;
     }
+    /* -100 dBm is an empty channel, -40 a remote on the same table. */
+    const float level = (rssi + 100.0f) * 255.0f / 60.0f;
+    furi_hal_light_hint(
+        FuriHalLightHintLevel, level < 0.0f ? 0 : level > 255.0f ? 255 : (uint8_t)level);
     return rssi;
 }
 

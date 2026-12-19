@@ -4,6 +4,7 @@
 #include <core/pubsub.h>
 
 #include "helpers/dolphin_state.h"
+#include "helpers/pet.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,6 +21,10 @@ typedef struct {
     uint8_t level;
     bool level_up_is_pending;
 } DolphinStats;
+
+/** @param[out] pet see helpers/pet.h
+ *  @param seen the new achievements in it are shown to the user now */
+void dolphin_get_pet(Dolphin* dolphin, PetData* pet, bool seen);
 
 typedef struct {
     bool happy_mode;

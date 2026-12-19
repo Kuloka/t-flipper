@@ -2,3 +2,10 @@ config MOMENTUM_MULTIBOOT
     bool "Momentum dynamic firmware partitions"
     default n
     depends on IDF_TARGET_ESP32S3
+
+config MOMENTUM_BOOT_LOGO
+    bool "The bootloader draws the logo (LilyGo T-Embed CC1101 only)"
+    default n
+    depends on IDF_TARGET_ESP32S3
+    help
+        Drives the pins of the T-Embed panel. Leave it off for any other board.

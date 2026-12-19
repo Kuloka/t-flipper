@@ -114,6 +114,10 @@ if _board in ("lilygo_t_embed_cc1101", "lilygo_t_display_s3"):
     # Standalone configurable macro controller. The T-Embed can expose it as
     # either BLE HID or native USB HID; smaller C6 boards lack USB-OTG.
     APPS.append("macro_pad")
+    # Media keys for a computer, and its track and load on the screen.
+    APPS.append("pc_deck")
+    # The screen and the buttons in a browser on the same Wi-Fi.
+    APPS.append("phone_screen")
     # Passive WiFi/BLE/Sub-GHz scanner. It needs the T-Embed's PSRAM and
     # onboard CC1101, so do not expose it on the smaller C6 targets.
     APPS.append("wardriving")

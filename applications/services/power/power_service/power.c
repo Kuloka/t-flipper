@@ -272,6 +272,7 @@ static bool power_update_info(Power* power) {
     const bool need_refresh = (power->info.charge != info.charge) ||
                               (power->info.is_charging != info.is_charging);
     power->info = info;
+    furi_hal_light_hint(FuriHalLightHintCharge, info.is_charging ? info.charge : 255);
     return need_refresh;
 }
 

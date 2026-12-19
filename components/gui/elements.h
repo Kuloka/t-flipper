@@ -206,6 +206,16 @@ void elements_slightly_rounded_box(
     size_t width,
     size_t height);
 
+/** Invert a list row from the left edge of the screen, with rounded corners. What is
+ * under it must be drawn already. Leaves the color at black.
+ *
+ * @param   canvas          Canvas instance
+ * @param   y               top of the row, may be above the screen
+ * @param   width           width of the row
+ * @param   height          height of the row
+ */
+void elements_invert_row(Canvas* canvas, int32_t y, size_t width, size_t height);
+
 /** Draw bold rounded frame
  *
  * @param   canvas          Canvas instance

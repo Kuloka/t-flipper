@@ -30,8 +30,7 @@ static void gui_widget_view_draw_callback(Canvas* canvas, void* _model) {
     }
 }
 
-static bool gui_widget_view_input_callback(InputEvent* event, void* context) {
-    Widget* widget = context;
+static bool gui_widget_elements_input(InputEvent* event, Widget* widget) {
     bool consumed = false;
 
     // Call all Widget Elements input handlers
@@ -52,6 +51,19 @@ static bool gui_widget_view_input_callback(InputEvent* event, void* context) {
         true);
 
     return consumed;
+}
+
+static bool gui_widget_view_input_callback(InputEvent* event, void* context) {
+    Widget* widget = context;
+    if(gui_widget_elements_input(event, widget)) return true;
+
+    /* Nothing to scroll: let Up and Down press the Left and Right buttons. */
+    if(input_is_two_buttons() && (event->key == InputKeyUp || event->key == InputKeyDown)) {
+        InputEvent sideways = *event;
+        sideways.key = event->key == InputKeyUp ? InputKeyLeft : InputKeyRight;
+        return gui_widget_elements_input(&sideways, widget);
+    }
+    return false;
 }
 
 Widget* widget_alloc(void) {

@@ -2,6 +2,7 @@
 
 #include <furi_hal.h>
 #include <storage/storage.h>
+#include <toolbox/saved_struct.h>
 #include <esp_attr.h>
 
 #define TAG "Dolphin"
@@ -109,6 +110,16 @@ void dolphin_flush(Dolphin* dolphin) {
     dolphin_event_send_wait(dolphin, &event);
 }
 
+void dolphin_get_pet(Dolphin* dolphin, PetData* pet, bool seen) {
+    furi_check(dolphin);
+    furi_check(pet);
+
+    DolphinEvent event;
+    event.type = seen ? DolphinEventTypePetSeen : DolphinEventTypePet;
+    event.pet = pet;
+    dolphin_event_send_wait(dolphin, &event);
+}
+
 void dolphin_reload_state(Dolphin* dolphin) {
     furi_check(dolphin);
 
@@ -140,6 +151,29 @@ FuriPubSub* dolphin_get_pubsub(Dolphin* dolphin) {
 }
 
 // Private functions
+
+#define PET_PATH    INT_PATH(".pet.state")
+#define PET_MAGIC   0x5E
+#define PET_VERSION 1
+
+static void dolphin_pet_load(Dolphin* dolphin) {
+    if(!saved_struct_load(PET_PATH, &dolphin->pet, sizeof(PetData), PET_MAGIC, PET_VERSION)) {
+        memset(&dolphin->pet, 0, sizeof(PetData));
+    }
+    dolphin->pet_dirty = false;
+}
+
+static void dolphin_pet_save(Dolphin* dolphin) {
+    if(!dolphin->pet_dirty) return;
+    if(saved_struct_save(PET_PATH, &dolphin->pet, sizeof(PetData), PET_MAGIC, PET_VERSION)) {
+        dolphin->pet_dirty = false;
+    }
+}
+
+static void dolphin_save(Dolphin* dolphin) {
+    dolphin_state_save(dolphin->state);
+    dolphin_pet_save(dolphin);
+}
 
 static uint8_t dolphin_inactivity_target(uint64_t elapsed, const char** mood) {
     if(elapsed >= DOLPHIN_ANGRY_AFTER_S) {
@@ -204,7 +238,7 @@ static void dolphin_flush_timer_callback(void* context) {
     furi_assert(dolphin);
 
     FURI_LOG_I(TAG, "Flush stats");
-    dolphin_state_save(dolphin->state);
+    dolphin_save(dolphin);
 }
 
 static void dolphin_clear_limits_timer_callback(void* context) {
@@ -309,6 +343,12 @@ static void dolphin_process_event(FuriEventLoopObject* object, void* context) {
 
     if(event.type == DolphinEventTypeDeed) {
         dolphin_state_on_deed(dolphin->state, event.deed);
+        pet_on_deed(
+            &dolphin->pet,
+            event.deed,
+            dolphin_get_level(dolphin->state->data.icounter),
+            furi_hal_rtc_get_timestamp());
+        dolphin->pet_dirty = true;
 
         DolphinPubsubEvent pubsub_event = DolphinPubsubEventUpdate;
         furi_pubsub_publish(dolphin->pubsub, &pubsub_event);
@@ -338,7 +378,7 @@ static void dolphin_process_event(FuriEventLoopObject* object, void* context) {
          * unless the state is dirty, so this costs no flash cycle when nothing
          * has changed. */
         furi_event_loop_timer_stop(dolphin->flush_timer);
-        dolphin_state_save(dolphin->state);
+        dolphin_save(dolphin);
 
     } else if(event.type == DolphinEventTypeLevel) {
         dolphin_state_increase_level(dolphin->state);
@@ -360,7 +400,15 @@ static void dolphin_process_event(FuriEventLoopObject* object, void* context) {
 
     } else if(event.type == DolphinEventTypePrepareSleep) {
         furi_event_loop_timer_stop(dolphin->flush_timer);
-        dolphin_state_save(dolphin->state);
+        dolphin_save(dolphin);
+
+    } else if(event.type == DolphinEventTypePet || event.type == DolphinEventTypePetSeen) {
+        *event.pet = dolphin->pet;
+        if(event.type == DolphinEventTypePetSeen && dolphin->pet.unseen) {
+            dolphin->pet.unseen = 0;
+            dolphin->pet_dirty = true;
+            furi_event_loop_timer_start(dolphin->flush_timer, FLUSH_TIMEOUT_TICKS);
+        }
 
     } else {
         furi_crash();
@@ -390,6 +438,7 @@ static void dolphin_init_state(Dolphin* dolphin) {
     /* Dolphin state is on INT_PATH, so a missing SD card must not leave the
      * freshly allocated state uninitialized. */
     dolphin_state_load(dolphin->state);
+    dolphin_pet_load(dolphin);
 }
 
 // Application thread

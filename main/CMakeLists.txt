@@ -52,15 +52,17 @@ if(NOT ESP32_FAM_GENERATE_RESULT EQUAL 0)
 endif()
 
 idf_component_register(
-    SRCS "app_main.c" "boot_splash.c" "boot_splash_render.c" "${ESP32_FAM_REGISTRY_C}"
+    SRCS "app_main.c" "boot_splash.c" "boot_splash_render.c" "crash_log.c" "${ESP32_FAM_REGISTRY_C}"
     INCLUDE_DIRS "."
-    REQUIRES furi furi_hal input notification gui locale storage loader desktop btshim wifi app_update fw_ota libsmb2 momentum toolbox
+    REQUIRES furi furi_hal input notification gui locale storage loader desktop btshim wifi dialogs app_update fw_ota libsmb2 momentum toolbox
     LDFRAGMENTS "main.lf"
     # The welcome slideshow ships inside the firmware rather than as an SD
     # asset: a fresh card should show the intro without the user having to
     # place a file, and 7 KB is nothing against a 7 MB app partition.
     EMBED_FILES "${ESP32_DIR}/sdcard/dolphin/firstboot.bin"
 )
+
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
 
 if(NOT CMAKE_SCRIPT_MODE_FILE)
     include("${ESP32_FAM_PORTED_CMAKE}")

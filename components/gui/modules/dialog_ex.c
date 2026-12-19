@@ -88,6 +88,14 @@ static bool dialog_ex_view_input_callback(InputEvent* event, void* context) {
     bool center_text_present = false;
     bool right_text_present = false;
 
+    /* A dialog has no use for Up and Down. */
+    InputEvent sideways = *event;
+    if(input_is_two_buttons()) {
+        if(event->key == InputKeyUp) sideways.key = InputKeyLeft;
+        if(event->key == InputKeyDown) sideways.key = InputKeyRight;
+        event = &sideways;
+    }
+
     with_view_model(
         dialog_ex->view,
         DialogExModel * model,

@@ -1,0 +1,9 @@
+App(
+    appid="phone_screen",
+    name="Phone Screen",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="phone_screen_app",
+    stack_size=4 * 1024,
+    icon="A_PhoneScreen_14",
+    order=70,
+)

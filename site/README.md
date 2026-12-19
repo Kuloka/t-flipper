@@ -1,6 +1,6 @@
 # T-FLIPPER web flasher
 
-Installs the T-FLIPPER build of Momentum on a LilyGO T-Embed CC1101 (Plus) or a T-Display S3 over USB. React, Vite, Web Serial and esptool-js.
+Installs the T-FLIPPER build of Momentum on a LilyGO T-Embed CC1101 (Plus), a T-Display S3 or an ESP32-S3 with a screen of its own over USB. React, Vite, Web Serial and esptool-js.
 
 ```
 npm install
@@ -21,6 +21,10 @@ The T-Display S3 has no SD slot, so its release also carries `storage.bin`, the 
 
 Since 2.4.0-own.7 the running firmware shows up as a Flipper Zero (0483:5740), so that qFlipper finds it without a button. esptool cannot reach the bootloader through that port. The site opens it at 1200 baud and closes it, the firmware returns to USB-JTAG/Serial (303a:1001) for two minutes, and the user allows that port once.
 
+The T-Display S3 firmware reads its screen and pins from a 48-byte record at 0x12000. `src/services/boardConfig.ts` builds it for "Other screen"; for a T-Display S3 the sector is written blank.
+
+"Show my device here", Apps and Your theme talk to the running firmware (0483:5740) with the protocol of qFlipper: `src/services/device.ts`. Apps and ready themes are read out of `sdcard.zip` with range requests, so they are not stored twice. After a change of that zip, or to add an app, edit and run `tools/make_store.py`.
+
 If the device does not answer, unplug it, hold BOOT (on the T-Embed: the wheel pressed in), plug it back in and try again.
 
 ## Adding a release
@@ -28,8 +32,8 @@ If the device does not answer, unplug it, hold BOOT (on the T-Embed: the wheel p
 The firmware is in the root of this repository. After building it:
 
 ```
-python tools/add_momentum_release.py --version 2.4.0-own.7 --board t-embed-cc1101 --build-dir <repo>/build_t_embed --notes notes.txt
-python tools/add_momentum_release.py --version 2.4.0-own.7 --board t-display-s3 --build-dir <repo>/build_t_display_s3 --storage storage.bin --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.9 --board t-embed-cc1101 --build-dir <repo>/build_t_embed --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.9 --board t-display-s3 --build-dir <repo>/build_t_display_s3 --storage storage.bin --notes notes.txt
 npm run build
 ```
 
@@ -41,14 +45,20 @@ npm run build
 | partition-table.bin | 0x8000 |
 | ota_data_initial.bin | 0x10000 |
 | furi_esp32.bin | 0x20000 |
+| screen settings (T-Display S3) | 0x12000 |
 | storage.bin (T-Display S3) | 0x520000 |
 
 ## Code
 
 - `src/App.tsx`: the page and the install flow
 - `src/devices.ts`: the supported boards, their texts, controls and the poses of the 3D models. A new board starts here
-- `src/device/Stage.tsx`: the 3D device behind the install panel
-- `src/device/rig.ts`, `tembed.ts`, `tdisplay.ts`: the parts and materials of the models
+- `src/device/Stage.tsx`: the 3D device behind the page, its display and the scroll that takes it apart
+- `src/device/wall.ts`: the display of dots behind it
+- `src/device/rig.ts`, `tembed.ts`, `tdisplay.ts`, `custom.ts`: the parts and materials of the models
+- `src/flipper/`: the demo on the display. `ui.json` holds fonts and icons of the firmware, made by `tools/make_site_ui.py`
+- `src/components/Store.tsx`: apps and themes for the card
+- `src/components/ThemeEditor.tsx` and `src/services/theme.ts`: a GIF becomes a theme or a boot screen
+- `public/t-flipper-pc.cmd`: the Windows side of the PC Deck app. `t-flipper-pc test` prints what it would send
 - `src/components/Drawing.tsx`: the drawings of the boards in Controls
 - `src/components/Logo.tsx` and `public/logo.svg`: the logo, the same drawing twice
 - `src/assets/theme.*`: preview of the MrRobot theme, made by `tools/make_theme_preview.py` from the pack that `tools/make_mrrobot_pack.py` of the firmware draws

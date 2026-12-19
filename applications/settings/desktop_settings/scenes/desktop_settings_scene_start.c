@@ -5,6 +5,8 @@
 #include "desktop_settings_scene.h"
 #include "desktop_settings_scene_i.h"
 #include <power/power_service/power.h>
+#include <momentum/boot_screen.h>
+#include <momentum/momentum.h>
 
 typedef enum {
     DesktopSettingsPinSetup = 0,
@@ -12,6 +14,9 @@ typedef enum {
     DesktopSettingsAutoPowerOff,
     DesktopSettingsBatteryDisplay,
     DesktopSettingsClockDisplay,
+    DesktopSettingsChargeClock,
+    DesktopSettingsSmoothMenus,
+    DesktopSettingsBootScreen,
     DesktopSettingsChangeName,
     DesktopSettingsHappyMode,
     DesktopSettingsControlCenterStyle,
@@ -127,6 +132,33 @@ static void desktop_settings_scene_start_usb_inhibit_auto_lock_delay_changed(Var
     app->settings.usb_inhibit_auto_lock = usb_inhibit_auto_lock_delay_value[index];
 }
 
+static void desktop_settings_scene_start_charge_clock_changed(VariableItem* item) {
+    const uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, clock_enable_text[index]);
+    momentum_settings.charge_clock = index;
+}
+
+static void desktop_settings_scene_start_smooth_menus_changed(VariableItem* item) {
+    const uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, clock_enable_text[index]);
+    momentum_settings.smooth_menus = index;
+}
+
+static const char* const boot_screen_text[BootScreenCount] = {
+    "Dolphin",
+    "Mr. Robot",
+    "Picture",
+    "OFF",
+};
+
+static void desktop_settings_scene_start_boot_screen_changed(VariableItem* item) {
+    const uint8_t index = variable_item_get_current_value_index(item);
+    /* The picture comes from the card, made on the site. Without one it stays a dolphin. */
+    const bool ok = index != BootScreenPicture || boot_screen_import();
+    variable_item_set_current_value_text(item, ok ? boot_screen_text[index] : "No file");
+    boot_screen_set(ok ? (BootScreen)index : BootScreenDolphin);
+}
+
 void desktop_settings_scene_start_on_enter(void* context) {
     DesktopSettingsApp* app = context;
     VariableItemList* variable_item_list = app->variable_item_list;
@@ -201,6 +233,34 @@ void desktop_settings_scene_start_on_enter(void* context) {
         value_index_uint32(app->settings.display_clock, clock_enable_value, CLOCK_ENABLE_COUNT);
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, clock_enable_text[value_index]);
+
+    item = variable_item_list_add(
+        variable_item_list,
+        "Clock on Charge",
+        CLOCK_ENABLE_COUNT,
+        desktop_settings_scene_start_charge_clock_changed,
+        app);
+    variable_item_set_current_value_index(item, momentum_settings.charge_clock);
+    variable_item_set_current_value_text(item, clock_enable_text[momentum_settings.charge_clock]);
+
+    item = variable_item_list_add(
+        variable_item_list,
+        "Smooth Menus",
+        CLOCK_ENABLE_COUNT,
+        desktop_settings_scene_start_smooth_menus_changed,
+        app);
+    variable_item_set_current_value_index(item, momentum_settings.smooth_menus);
+    variable_item_set_current_value_text(item, clock_enable_text[momentum_settings.smooth_menus]);
+
+    item = variable_item_list_add(
+        variable_item_list,
+        "Boot Screen",
+        BootScreenCount,
+        desktop_settings_scene_start_boot_screen_changed,
+        app);
+    value_index = boot_screen_get();
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, boot_screen_text[value_index]);
 
     variable_item_list_add(variable_item_list, "Change Flipper Name", 0, NULL, app);
 
@@ -363,6 +423,7 @@ void desktop_settings_scene_start_on_exit(void* context) {
     DesktopSettingsApp* app = context;
     variable_item_list_reset(app->variable_item_list);
     desktop_settings_save(&app->settings);
+    momentum_settings_save();
 
     // Trigger UI update in case we changed battery layout
     Power* power = furi_record_open(RECORD_POWER);

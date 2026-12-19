@@ -1,4 +1,5 @@
 #include "variable_item_list.h"
+#include "glide.h"
 #include "../elements.h"
 #include "../canvas.h"
 #include <furi.h>
@@ -26,6 +27,7 @@ struct VariableItemList {
     void* context;
     FuriTimer* scroll_timer;
     FuriTimer* locked_timer;
+    FuriTimer* glide_timer;
 };
 
 typedef struct {
@@ -34,6 +36,7 @@ typedef struct {
     uint8_t window_position;
     FuriString* header;
     size_t scroll_counter;
+    Glide glide;
     bool locked_message_visible;
     bool editing; // true when user has pressed Ok to edit the selected item's value
     bool wrap_around;
@@ -59,10 +62,10 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
 
     canvas_clear(canvas);
 
-    if(!furi_string_empty(model->header)) {
-        canvas_set_font(canvas, FontPrimary);
-        canvas_draw_str(canvas, 4, 11, furi_string_get_cstr(model->header));
-    }
+    const bool has_header = !furi_string_empty(model->header);
+    const int32_t y_offset = has_header ? item_height : 0;
+    const int32_t area = variable_item_list_items_on_screen(model) * item_height;
+    const int32_t scroll = (int32_t)model->window_position * item_height + model->glide.window;
 
     uint8_t position = 0;
     VariableItemArray_it_t it;
@@ -70,28 +73,15 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
     canvas_set_font(canvas, FontSecondary);
     for(VariableItemArray_it(it, model->items); !VariableItemArray_end_p(it);
         VariableItemArray_next(it)) {
-        uint8_t item_position = position - model->window_position;
-        uint8_t items_on_screen = variable_item_list_items_on_screen(model);
-        uint8_t y_offset = furi_string_empty(model->header) ? 0 : item_height;
+        const int32_t row = position * item_height;
 
-        if(item_position < items_on_screen) {
+        if(row > scroll - item_height && row < scroll + area) {
             const VariableItem* item = VariableItemArray_cref(it);
-            uint8_t item_y = y_offset + (item_position * item_height);
-            uint8_t item_text_y = item_y + item_height - 4;
+            const int32_t item_text_y = y_offset + row - scroll + item_height - 4;
             size_t scroll_counter = 0;
 
-            if(position == model->position) {
-                canvas_set_color(canvas, ColorBlack);
-                elements_slightly_rounded_box(canvas, 0, item_y + 1, item_width, item_height - 2);
-                canvas_set_color(canvas, ColorWhite);
-                scroll_counter = model->scroll_counter;
-                if(scroll_counter < 1) {
-                    scroll_counter = 0;
-                } else {
-                    scroll_counter -= 1;
-                }
-            } else {
-                canvas_set_color(canvas, ColorBlack);
+            if(position == model->position && model->scroll_counter > 0) {
+                scroll_counter = model->scroll_counter - 1;
             }
 
             uint8_t temp_x_default = 73;
@@ -143,6 +133,24 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
         position++;
     }
 
+    if(position) {
+        elements_invert_row(
+            canvas,
+            y_offset + model->position * item_height + model->glide.select - scroll + 1,
+            item_width,
+            item_height - 2);
+    }
+
+    if(has_header) {
+        /* rows on the move pass under it */
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_box(canvas, 0, 0, canvas_width(canvas), y_offset);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_set_font(canvas, FontPrimary);
+        canvas_draw_str(canvas, 4, 11, furi_string_get_cstr(model->header));
+        canvas_set_font(canvas, FontSecondary);
+    }
+
     elements_scrollbar(canvas, model->position, VariableItemArray_size(model->items));
 
     if(model->locked_message_visible) {
@@ -182,6 +190,7 @@ void variable_item_list_set_selected_item(VariableItemList* variable_item_list, 
 
             model->position = position;
             model->window_position = position;
+            model->glide = (Glide){0};
             model->editing = false;
 
             if(model->window_position > 0) {
@@ -315,6 +324,7 @@ static bool variable_item_list_input_callback(InputEvent* event, void* context) 
 }
 
 void variable_item_list_process_up(VariableItemList* variable_item_list) {
+    bool moving = false;
     with_view_model(
         variable_item_list->view,
         VariableItemListModel * model,
@@ -336,6 +346,8 @@ void variable_item_list_process_up(VariableItemList* variable_item_list) {
             } else {
                 // Normal mode: spin CCW scrolls up through items
                 model->editing = false;
+                const uint8_t position = model->position;
+                const uint8_t window = model->window_position;
                 uint8_t items_on_screen = variable_item_list_items_on_screen(model);
                 if(model->position > 0) {
                     model->position--;
@@ -350,12 +362,19 @@ void variable_item_list_process_up(VariableItemList* variable_item_list) {
                     }
                 }
                 model->scroll_counter = 0;
+                glide_moved(
+                    &model->glide, position, model->position, window, model->window_position, 16);
+                moving = glide_is_moving(&model->glide);
             }
         },
         true);
+    if(moving) {
+        furi_timer_start(variable_item_list->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
+    }
 }
 
 void variable_item_list_process_down(VariableItemList* variable_item_list) {
+    bool moving = false;
     with_view_model(
         variable_item_list->view,
         VariableItemListModel * model,
@@ -377,6 +396,8 @@ void variable_item_list_process_down(VariableItemList* variable_item_list) {
             } else {
                 // Normal mode: spin CW scrolls down through items
                 model->editing = false;
+                const uint8_t position = model->position;
+                const uint8_t window = model->window_position;
                 uint8_t items_on_screen = variable_item_list_items_on_screen(model);
                 if(model->position < (VariableItemArray_size(model->items) - 1)) {
                     model->position++;
@@ -390,9 +411,15 @@ void variable_item_list_process_down(VariableItemList* variable_item_list) {
                     model->window_position = 0;
                 }
                 model->scroll_counter = 0;
+                glide_moved(
+                    &model->glide, position, model->position, window, model->window_position, 16);
+                moving = glide_is_moving(&model->glide);
             }
         },
         true);
+    if(moving) {
+        furi_timer_start(variable_item_list->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
+    }
 }
 
 VariableItem* variable_item_list_get_selected_item(VariableItemListModel* model) {
@@ -500,6 +527,17 @@ void variable_item_list_locked_timer_callback(void* context) {
         true);
 }
 
+static void variable_item_list_glide_timer_callback(void* context) {
+    VariableItemList* variable_item_list = context;
+    bool more = false;
+    with_view_model(
+        variable_item_list->view,
+        VariableItemListModel * model,
+        { more = glide_advance(&model->glide); },
+        true);
+    if(more) furi_timer_start(variable_item_list->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
+}
+
 VariableItemList* variable_item_list_alloc(void) {
     VariableItemList* variable_item_list = malloc(sizeof(VariableItemList));
     variable_item_list->view = view_alloc();
@@ -511,6 +549,8 @@ VariableItemList* variable_item_list_alloc(void) {
 
     variable_item_list->locked_timer = furi_timer_alloc(
         variable_item_list_locked_timer_callback, FuriTimerTypeOnce, variable_item_list);
+    variable_item_list->glide_timer = furi_timer_alloc(
+        variable_item_list_glide_timer_callback, FuriTimerTypeOnce, variable_item_list);
 
     with_view_model(
         variable_item_list->view,
@@ -534,6 +574,9 @@ VariableItemList* variable_item_list_alloc(void) {
 
 void variable_item_list_free(VariableItemList* variable_item_list) {
     furi_check(variable_item_list);
+
+    furi_timer_stop(variable_item_list->glide_timer);
+    furi_timer_free(variable_item_list->glide_timer);
 
     with_view_model(
         variable_item_list->view,
@@ -575,6 +618,7 @@ void variable_item_list_reset(VariableItemList* variable_item_list) {
             model->position = 0;
             model->window_position = 0;
             model->scroll_counter = 0;
+            model->glide = (Glide){0};
             model->editing = false;
             model->locked_message_visible = false;
         },

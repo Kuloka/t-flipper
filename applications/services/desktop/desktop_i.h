@@ -1,6 +1,7 @@
 #pragma once
 
 #include "desktop.h"
+#include "helpers/charge_clock.h"
 #include "desktop_settings.h"
 
 #include "animations/animation_manager.h"
@@ -85,6 +86,7 @@ struct Desktop {
     ViewStack* main_view_stack;
     ViewStack* locked_view_stack;
 
+    ChargeClock* charge_clock;
     ViewPort* lock_icon_viewport;
     ViewPort* wifi_icon_viewport;
     ViewPort* dummy_mode_icon_viewport;

@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import * as THREE from "three";
 import type { Board, Pose } from "../devices";
-import { drawProgress, drawSplash, SCREEN_H, SCREEN_W, SPLASH_MS } from "../splash/render";
+import { lcdConsole } from "../flipper/console";
+import { COLORS, world, type Key } from "../flipper/demo";
+import { present } from "../flipper/lcd";
+import { drawProgress, drawSplash, SPLASH_MS } from "../splash/render";
 import { studio, type Device } from "./rig";
+import { Wall } from "./wall";
 
 /** What the device display shows. */
 export interface ScreenState {
@@ -18,41 +22,54 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const nearest = (from: number, to: number) => to + Math.round((from - to) / (2 * Math.PI)) * 2 * Math.PI;
 
 const FOV = 22;
-const REPLAY_AFTER_MS = 5000;
+const SPLASH_HOLD_MS = 900;
+const KEYS: Record<string, Key> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  Enter: "ok",
+  " ": "ok",
+  Backspace: "back",
+};
 
 interface Props {
   board: Board;
   screen: ScreenState;
-  /** The install panel: the device keeps clear of it. */
+  /** The panel under the device. */
   panel: RefObject<HTMLElement | null>;
+  /** One child per part of the board: the device opens up as they scroll by. */
+  steps: RefObject<HTMLElement | null>;
 }
 
-/** The device behind the install panel. Picking a part takes it apart. */
-export default function Stage({ board, screen, panel }: Props) {
+/** The device behind the page. Its display works, scrolling takes it apart. */
+export default function Stage({ board, screen, panel, steps }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGPolylineElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
-  const captionRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
-  const part = active === null ? null : board.parts[active];
+  const [open, setOpen] = useState(false);
 
   // The render loop reads these without being restarted.
-  const live = useRef({ screen, board, part });
-  live.current = { screen, board, part };
-
-  useEffect(() => setActive(null), [board]);
-  useEffect(() => {
-    if (screen.mode !== "splash") setActive(null); // progress is shown on the display
-  }, [screen.mode]);
+  const live = useRef({ screen, board });
+  live.current = { screen, board };
 
   useEffect(() => {
     const stage = stageRef.current!;
+    // The display behind the device goes off as the page scrolls to its parts.
+    let lit = 1;
+    const onScroll = () => {
+      const below = steps.current?.getBoundingClientRect().top ?? 1e9;
+      lit = clamp((below / window.innerHeight - 0.6) / 0.3);
+      document.documentElement.toggleAttribute("data-dark", lit < 0.5);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     } catch {
-      return; // no WebGL: the installer still works
+      return () => window.removeEventListener("scroll", onScroll); // no WebGL: the installer still works
     }
     const el = renderer.domElement;
     const small = window.matchMedia("(max-width: 900px)").matches;
@@ -63,7 +80,6 @@ export default function Stage({ board, screen, panel }: Props) {
     stage.prepend(el);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#0a0a0a");
     const environment = studio(renderer);
     scene.environment = environment;
     const key = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -72,12 +88,13 @@ export default function Stage({ board, screen, panel }: Props) {
     const camera = new THREE.PerspectiveCamera(FOV, 1, 20, 2000);
 
     const canvas = document.createElement("canvas");
-    canvas.width = SCREEN_W;
-    canvas.height = SCREEN_H;
     const ctx = canvas.getContext("2d")!;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
+
+    const wall = new Wall(still);
+    scene.add(wall.mesh);
 
     const pivot = new THREE.Group();
     const holder = new THREE.Group();
@@ -96,7 +113,7 @@ export default function Stage({ board, screen, panel }: Props) {
 
     const load = (next: Board) => {
       shown = next;
-      setReady(false);
+      if (!next.custom) setReady(false);
       next.load(texture, small).then(
         (d) => {
           if (disposed || shown !== next) return d.dispose();
@@ -105,11 +122,14 @@ export default function Stage({ board, screen, panel }: Props) {
             device.dispose();
           }
           device = d;
+          canvas.width = next.screen.width;
+          canvas.height = next.screen.height;
+          texture.dispose(); // the size has changed
           holder.add(d.root);
           pose = { ...next.pose };
           gone = Array(d.layerCount).fill(0);
           look.set(0, 0, 0);
-          born = 0;
+          if (!next.custom || !born) born = 0;
           setReady(true);
         },
         (e) => console.error("Cannot load the device model", e),
@@ -117,21 +137,29 @@ export default function Stage({ board, screen, panel }: Props) {
     };
 
     // Where the device goes: the part of the stage not covered by text.
-    const size = { w: 1, h: 1, x: 0, y: 0, freeW: 1, freeH: 1 };
+    const area = () => ({ x: 0, y: 0, w: 1, h: 1 });
+    const size = { w: 1, h: 1, hero: area(), part: area() };
+    const place = area(); // moves between the two
     const resize = () => {
       const s = stage.getBoundingClientRect();
       const p = panel.current?.getBoundingClientRect();
-      const bottom = captionRef.current!.getBoundingClientRect().top - s.top;
-      const left = p && p.left - s.left < s.width / 3 && p.top < s.bottom && p.width < s.width / 2 ? p.right - s.left : 0;
-      const top = 56;
+      const wide = s.width > 900;
+      const fit = (left: number, top: number, bottom: number) => ({
+        x: (left + s.width) / 2 - s.width / 2,
+        y: (top + bottom) / 2 - s.height / 2,
+        w: s.width - left,
+        h: Math.max(80, bottom - top),
+      });
+      const floor = wide && p ? Math.min(s.height, p.top + window.scrollY) - 8 : s.height * 0.66;
       size.w = s.width || 1;
       size.h = s.height || 1;
-      size.freeW = size.w - left;
-      size.freeH = Math.max(80, bottom - top);
-      size.x = (left + size.w) / 2 - size.w / 2;
-      size.y = (top + bottom) / 2 - size.h / 2;
+      size.hero = fit(0, 64, floor);
+      size.part = wide ? fit(Math.min(460, s.width * 0.4), 56, s.height - 40) : fit(0, 56, s.height * 0.56);
+      const text = Math.min((floor - 64) * 0.8, Math.max(240, s.width * 0.4));
+      wall.resize(size.w, size.h, 64 + (floor - 64 - text) / 2, text, size.w / 2, size.h / 2 + size.hero.y);
       renderer.setSize(size.w, size.h, false);
       camera.aspect = size.w / size.h;
+      if (!born) Object.assign(place, size.hero);
     };
     const ro = new ResizeObserver(resize);
     ro.observe(stage);
@@ -145,22 +173,62 @@ export default function Stage({ board, screen, panel }: Props) {
     let velocity = 0;
     let tiltX = 0;
     let tiltY = 0;
+    let moved = 0;
+    const ray = new THREE.Raycaster();
+    const keyAt = (e: PointerEvent) => {
+      const box = el.getBoundingClientRect();
+      const x = ((e.clientX - box.left) / box.width) * 2 - 1;
+      const y = 1 - ((e.clientY - box.top) / box.height) * 2;
+      ray.setFromCamera(new THREE.Vector2(x, y), camera);
+      return pose.explode < 0.2 ? (device?.pick(ray) ?? null) : null;
+    };
     const onDown = (e: PointerEvent) => {
       dragging = true;
+      moved = 0;
       el.setPointerCapture(e.pointerId);
     };
+    const onHover = (e: PointerEvent) => {
+      if (!dragging) el.style.cursor = keyAt(e) ? "pointer" : "";
+    };
+    const onClick = (e: PointerEvent) => {
+      const key = moved < 6 ? keyAt(e) : null;
+      if (key) lcdConsole.press(key);
+    };
+    let signal = 0;
+    let pointerX = 0.5;
+    let pointerY = 0.5;
     const onMove = (e: PointerEvent) => {
+      signal = Math.min(1, signal + Math.hypot(e.movementX, e.movementY) * 0.006);
+      const box = stage.getBoundingClientRect();
+      pointerX = (e.clientX - box.left) / box.width;
+      pointerY = (e.clientY - box.top) / box.height;
       if (e.pointerType === "mouse" && !still) {
         tiltX = e.clientX / window.innerWidth - 0.5;
         tiltY = e.clientY / window.innerHeight - 0.5;
       }
       if (!dragging) return;
+      moved += Math.abs(e.movementX) + Math.abs(e.movementY);
       velocity = e.movementX * 0.006;
       dragYaw += velocity;
       dragPitch = clamp(dragPitch + e.movementY * 0.004, -0.7, 0.7);
     };
     const onUp = () => (dragging = false);
     el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onHover);
+    el.addEventListener("pointerup", onClick);
+
+    // Keys turn the wheel, push the device a little and send a ring over the sea.
+    let wheel = 0;
+    let wheelGoal = 0;
+    let push = 0;
+    let flash = -1e9;
+    const offKey = lcdConsole.onKey((key) => {
+      if (key === "down" || key === "right") wheelGoal += Math.PI / 8;
+      else if (key === "up" || key === "left") wheelGoal -= Math.PI / 8;
+      else push = key === "ok" ? 1 : -0.6;
+      flash = performance.now();
+      wall.ring(flash / 1000);
+    });
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -176,7 +244,7 @@ export default function Stage({ board, screen, panel }: Props) {
     const render = (now: number) => {
       const dt = Math.min(0.25, (now - previous) / 1000);
       previous = now;
-      const { screen: s, board: wanted, part: open } = live.current;
+      const { screen: s, board: wanted } = live.current;
       if (shown !== wanted) load(wanted);
       // Slow graphics card: draw fewer pixels. Long gaps are a page in the background.
       if (device && dt > 0.001 && dt < 0.2) {
@@ -187,18 +255,37 @@ export default function Stage({ board, screen, panel }: Props) {
           pace = 0.016;
         }
       }
-      if (!device || stage.getBoundingClientRect().bottom < 0) return;
+      const stageBox = stage.getBoundingClientRect();
+      if (!device || stageBox.bottom < 0) return;
+
+      // Which part has scrolled into view.
+      let part: (typeof wanted.parts)[number] | null = null;
+      let caption: DOMRect | null = null;
+      const rows = steps.current?.children;
+      for (let i = 0; rows && i < rows.length; i++) {
+        const box = rows[i].getBoundingClientRect();
+        if (box.top > stageBox.top + size.h * 0.5 || box.bottom < stageBox.top + size.h * 0.5) continue;
+        part = wanted.parts[i] ?? null;
+        caption = rows[i].firstElementChild!.getBoundingClientRect();
+      }
+      setOpen(Boolean(part));
       if (!born) {
         born = now;
         splashStart = -1;
       }
 
+      signal *= Math.exp(-dt * 2.2);
+      world.signal = signal;
+      const color = COLORS[world.color][1];
       if (now - lastDraw >= 33) {
         lastDraw = now;
         if (s.mode === "splash") {
-          if (splashStart < 0 || now - splashStart > SPLASH_MS + REPLAY_AFTER_MS) splashStart = now;
-          splashAge = still ? SPLASH_MS : now - splashStart;
-          drawSplash(ctx, splashAge, s.version);
+          if (splashStart < 0) splashStart = now;
+          splashAge = now - splashStart;
+          if (splashAge < SPLASH_MS + SPLASH_HOLD_MS && !still && !shown?.custom && !lcdConsole.guest) drawSplash(ctx, splashAge, s.version);
+          else present(ctx, lcdConsole.frame(now, still), color);
+        } else if (shown?.custom) {
+          present(ctx, lcdConsole.frame(now, still), color);
         } else {
           splashStart = -1; // replay the boot animation once the install is over
           drawProgress(ctx, still ? 0 : now, s.value, s.label, s.fraction, s.mode === "failed");
@@ -207,13 +294,15 @@ export default function Stage({ board, screen, panel }: Props) {
       }
 
       // Glide to the pose of the chosen part.
-      const goal = shown === wanted ? (open?.pose ?? wanted.pose) : pose;
+      const goal = shown === wanted ? (part?.pose ?? wanted.pose) : pose;
       const step = still ? 1 : 1 - Math.exp(-dt * 4.2);
       for (const k of ["pitch", "width", "height", "explode"] as const) pose[k] = mix(pose[k], goal[k], step);
       pose.yaw = mix(pose.yaw, nearest(pose.yaw, goal.yaw), step);
       gone = gone.map((v, i) => mix(v, i < goal.keep[0] || i > goal.keep[1] ? 1 : 0, step));
       device.explode(pose.explode, (layer) => gone[layer]);
-      device.turnWheel?.((still ? 0 : now * 0.00012) + pose.explode * 2.4);
+      wheel = mix(wheel, wheelGoal, Math.min(1, dt * 16));
+      push *= Math.exp(-dt * 9);
+      device.turnWheel?.(wheel + pose.explode * 2.4);
       if (goal.look) device.anchor(goal.look, target);
       else target.set(0, 0, 0);
       look.lerp(target, step);
@@ -227,8 +316,9 @@ export default function Stage({ board, screen, panel }: Props) {
       }
       tilt.x = mix(tilt.x, tiltX, Math.min(1, dt * 4));
       tilt.y = mix(tilt.y, tiltY, Math.min(1, dt * 4));
-      const sway = still || open ? 0 : Math.sin(now * 0.00045) * 0.1;
+      const sway = still || part ? 0 : Math.sin(now * 0.00045) * 0.1;
       const yaw = pose.yaw + dragYaw + tilt.x * 0.16 + sway + (1 - enter) * 0.9;
+      pivot.position.z = -push * 3;
       pivot.rotation.set(pose.pitch + dragPitch + tilt.y * 0.1, yaw, 0, "XYZ");
 
       // LEDs: a light runs round during the boot animation, then they breathe.
@@ -238,7 +328,12 @@ export default function Stage({ board, screen, panel }: Props) {
         (n) => {
           if (s.mode === "failed") return 0.9;
           if (s.mode === "progress") return clamp(s.fraction * 8 - n, 0.06, 1);
-          if (run >= 1.4) return breathe;
+          if (run >= 1.4) {
+            const lit = Math.exp(-(now - flash) * 0.004);
+            const turn = ((wheel / (2 * Math.PI)) * 8 + 800) % 8; // a light follows the wheel
+            const near = Math.min(Math.abs(turn - n), 8 - Math.abs(turn - n));
+            return clamp(breathe + lit * clamp(1.6 - near) * 0.9);
+          }
           const behind = run * 8 - n;
           return behind < 0 ? 0.04 : mix(1, breathe, clamp(behind / 3));
         },
@@ -248,25 +343,27 @@ export default function Stage({ board, screen, panel }: Props) {
 
       const perMm = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
       const zoom = mix(1.25, 1, enter);
-      const { w, h, freeW, freeH } = size;
-      const distance = Math.max((pose.height * h) / freeH, (pose.width * h) / freeW) / perMm;
+      const { w, h } = size;
+      const aim = part ? size.part : size.hero;
+      for (const k of ["x", "y", "w", "h"] as const) place[k] = mix(place[k], aim[k], step);
+      const distance = Math.max((pose.height * h) / place.h, (pose.width * h) / place.w) / perMm;
       camera.position.set(0, 0, distance * zoom);
-      camera.setViewOffset(w, h, -size.x, -size.y, w, h);
+      camera.setViewOffset(w, h, -place.x, -place.y, w, h);
       camera.updateProjectionMatrix();
+      wall.update(now / 1000, lit, color, pointerX, pointerY, still ? 0 : signal);
       renderer.render(scene, camera);
 
       // Line from the caption to the part.
       const line = lineRef.current;
-      if (line && open && shown === wanted) {
-        device.anchor(open.anchor, point).applyMatrix4(device.root.matrixWorld).project(camera);
+      if (line && part && caption && shown === wanted) {
+        device.anchor(part.anchor, point).applyMatrix4(device.root.matrixWorld).project(camera);
         const px = ((point.x + 1) / 2) * w;
         const py = ((1 - point.y) / 2) * h;
-        const from = captionRef.current!.getBoundingClientRect();
-        const box = stage.getBoundingClientRect();
-        const x = from.left - box.left;
-        const y = from.top - box.top;
-        const bend = clamp(px - (y - py) * 0.4, x, w);
-        line.setAttribute("points", `${x},${y} ${bend},${y} ${px},${py}`);
+        const y = caption.top - stageBox.top;
+        const x = caption.left - stageBox.left;
+        const end = caption.right - stageBox.left;
+        const bend = clamp(px - Math.abs(y - py) * 0.5, end, w);
+        line.setAttribute("points", w > 900 ? `${x},${y} ${bend},${y} ${px},${py}` : `${px},${y} ${px},${py}`);
         dotRef.current?.setAttribute("cx", String(px));
         dotRef.current?.setAttribute("cy", String(py));
       }
@@ -277,6 +374,9 @@ export default function Stage({ board, screen, panel }: Props) {
       disposed = true;
       renderer.setAnimationLoop(null);
       ro.disconnect();
+      offKey();
+      wall.dispose();
+      window.removeEventListener("scroll", onScroll);
       el.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
@@ -291,33 +391,26 @@ export default function Stage({ board, screen, panel }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const onKey = (e: KeyboardEvent) => {
+    const key = KEYS[e.key];
+    if (!key || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    lcdConsole.press(key);
+  };
+
   return (
-    <div className={`stage ${ready ? "ready" : ""} ${part ? "open" : ""}`} ref={stageRef}>
+    <div
+      className={`stage ${ready ? "ready" : ""} ${open ? "open" : ""}`}
+      ref={stageRef}
+      tabIndex={0}
+      onKeyDown={onKey}
+      role="application"
+      aria-label={`${board.name} with a working demo screen. Arrow keys, Enter and Backspace are its buttons.`}
+    >
       <svg aria-hidden="true">
         <polyline ref={lineRef} />
         <circle ref={dotRef} r="3.5" />
       </svg>
-      <div className="parts">
-        <div className="caption" ref={captionRef} aria-live="polite">
-          {part ? (
-            <>
-              <p>
-                <strong>{part.title}</strong> <span>{part.chip}</span>
-              </p>
-              <p className="dim">{part.text}</p>
-            </>
-          ) : (
-            <p className="dim">Pick a part to look inside, drag to turn.</p>
-          )}
-        </div>
-        <div className="chips" role="group" aria-label={`Parts of the ${board.name}`}>
-          {board.parts.map((p, i) => (
-            <button key={p.title} aria-pressed={i === active} onClick={() => setActive(i === active ? null : i)}>
-              {p.title}
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

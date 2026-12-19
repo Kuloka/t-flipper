@@ -1,6 +1,6 @@
-"""Drawing helpers for make_mrrobot_pack.py: shading, text and the character."""
+"""Drawing helpers for make_mrrobot_pack.py: shading, text and the characters."""
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 W, H = 128, 64  # device screen
 S = 4  # supersampling
@@ -92,21 +92,7 @@ def glitch(img, rng, strength):
     return Image.fromarray(a)
 
 
-# --------------------------------------------------------------- the character
-
-# Outlines in the figure's own units, right half only; x is mirrored.
-HOOD = [(0, 0), (5, 2.2), (11, 8), (15.2, 16), (17.3, 25), (17.2, 33), (15.4, 40), (14.5, 46)]
-SHOULDER = [(14.5, 43), (21, 45.5), (30, 49), (36.5, 55), (39.5, 64), (41, 90)]
-OPENING = [(0, 8.5), (5.5, 11.5), (9.6, 18), (11.2, 26), (10.6, 34), (7.4, 41.5), (0, 47)]
-# folds of the cloth, each a separate line
-FOLDS = [
-    [(0, 0.5), (0, 8)],
-    [(7, 6.5), (11.5, 14), (13.9, 23), (14, 32)],
-    [(13.2, 36), (12.2, 41), (9, 47), (4, 51)],
-    [(24, 50), (26, 56), (26.5, 64)],
-    [(31, 55), (32.5, 60), (32.6, 66)],
-    [(15, 49), (17, 55), (17, 62)],
-]
+# -------------------------------------------------------------- the characters
 
 
 def spline(points, n=10):
@@ -126,104 +112,201 @@ def spline(points, n=10):
     return out + [points[-1]]
 
 
-class Figure:
-    """Masks of the hooded figure at one size and place, all supersampled."""
+class Pen:
+    """Supersampled drawing in the units of a character; x 0 is its middle."""
 
-    def __init__(self, cx, top, k, w=W, h=H, sway=0.0):
-        self.cx, self.top, self.k, self.size, self.sway = cx, top, k, (w * S, h * S), sway
-        X, Y = grid(w, h)
-        self.y = (Y - top) / k
-        self.x = (X - cx) / k - sway * np.clip(1 - self.y / 50, 0, 1)
-        self.opening = self.fill(OPENING)
-        self.mask = self.fill(HOOD) | self.fill([(0, 43), *SHOULDER, (0, 90)], smooth=SHOULDER)
+    Q = 8
 
-    def place(self, x, y):
-        x += self.sway * min(max(1 - y / 50, 0), 1)
-        return ((self.cx + x * self.k) * S, (self.top + y * self.k) * S)
+    def __init__(self, size, cx, top, k, tilt=0.0):
+        self.size, self.cx, self.top, self.k, self.tilt = size, cx, top, k, tilt
+        self.img = Image.new("L", (size[0] * self.Q, size[1] * self.Q), 0)
+        self.cover = Image.new("L", self.img.size, 0)
+        self.grey = Image.new("L", self.img.size, 0)  # where the picture is halftone
+        self.d, self.c, self.g = (ImageDraw.Draw(i) for i in (self.img, self.cover, self.grey))
 
-    def fill(self, points, smooth=None):
-        half = [points[0], *spline(smooth), points[-1]] if smooth else spline(points)
-        outline = [self.place(x, y) for x, y in half] + [self.place(-x, y) for x, y in reversed(half)]
-        img = Image.new("L", self.size, 0)
-        ImageDraw.Draw(img).polygon(outline, fill=255)
-        return np.array(img) > 0
+    def at(self, x, y):
+        # tilt leans the head about the neck
+        r = 40 - y
+        return ((self.cx + (x + self.tilt * r) * self.k) * self.Q, (self.top + (y + self.tilt * x * 0.8) * self.k) * self.Q)
 
-    def lines(self, curves, width):
-        img = Image.new("L", self.size, 0)
-        d = ImageDraw.Draw(img)
-        for curve in curves:
-            for side in (1, -1):
-                d.line([self.place(side * x, y) for x, y in spline(curve)], fill=255, width=round(width * S), joint="curve")
-        return np.array(img) > 0
+    def shape(self, points, fill, mirror=False, smooth=True):
+        half = spline(points) if smooth else points
+        outline = [self.at(x, y) for x, y in half]
+        if mirror:
+            outline += [self.at(-x, y) for x, y in reversed(half)]
+        self.d.polygon(outline, fill=fill)
+        self.c.polygon(outline, fill=255)
+        self.g.polygon(outline, fill=0 if fill in (0, 255) else 255)
 
-    def near(self, mask, radius):
-        """Soft halo around a mask: 1 inside, falling to 0 over the radius."""
-        img = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius * self.k * S))
-        return np.array(img) / 255
+    def oval(self, x, y, rx, ry, fill):
+        self.shape([(x + rx * np.cos(a), y + ry * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 40)], fill, smooth=False)
 
+    def line(self, points, fill, width, both=False, smooth=True):
+        """`width` is in device pixels, so thin lines survive at any size."""
+        for side in (1, -1) if both else (1,):
+            curve = spline(points) if smooth else points
+            pts = [self.at(side * x, y) for x, y in curve]
+            thick = max(1, round(width * self.Q))
+            self.d.line(pts, fill=fill, width=thick, joint="curve")
+            self.g.line(pts, fill=0 if fill in (0, 255) else 255, width=thick, joint="curve")
 
-def night(size, cx, top, k, light=1.0, sway=0.0, side=0.0, mood="plain", face=True):
-    """The figure in the dark, lit by a screen; returns (image, mask) at device
-    resolution. side moves the light (-1 left .. 1 right); without a face only
-    the eyes show."""
-    w, h = size
-    f = Figure(cx, top, k, w, h, sway)
-    lean = np.clip(0.55 + 0.75 * side * f.x / 16, 0, 1.3)
-    glow = 0.85 * f.near(f.opening, 3.2) * step(4, 34, f.y) + 0.16 * (f.y > 44)
-    glow = np.array(dither(np.where(f.mask & ~f.opening, glow * lean * light, 0)))
-
-    art = np.array(badge(size, cx, top, k, mood, sway, face))
-    mask = np.array(Image.fromarray((f.mask * 255).astype(np.uint8)).resize(size, Image.BOX)) > 127
-    grown = mask.copy()
-    for shift, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
-        grown |= np.roll(mask, shift, axis)
-    grown[: max(0, int(top) - 1)] = False  # np.roll wraps the bottom rows round
-    lines = np.where(mask, art, 0)
-    # a dark gap keeps the drawn lines apart from the halftone
-    gap = lines > 0
-    for shift, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
-        gap = gap | (np.roll(lines, shift, axis) > 0)
-    img = np.where(gap, lines, np.where(mask, glow, 0))
-    img = np.where(grown & ~mask, 255, img)
-    return img.astype(np.uint8), grown
-
-
-def badge(size, cx, top, k, mood="plain", sway=0.0, skin=True):
-    """The same figure as a flat black drawing on the lit background."""
-    w, h = size
-    f = Figure(cx, top, k, w, h, sway)
-    x, y = f.x, f.y
-    fine = 1 / k  # one device pixel
-    out = np.where(f.mask, 0.0, 1.0)
-    out = np.where(f.lines(FOLDS[1:], 0.9 * fine) & f.mask, 1.0, out)
-    out = np.where(f.opening, 0.0, out)
-    if skin:  # the hood's shadow ends just under the eyes
-        out = np.where(f.opening & (y > 31 + 0.02 * x * x), 1.0, out)
-        out = np.where((np.hypot(x / 1.5, (y - 31) / 4.2) < 1) & (y > 28), 1.0, out)  # nose
-        out = np.where((np.abs(y - 35.4) < 0.5 * fine) & (np.abs(x) < 1.4), 0.0, out)
-    out = np.where(f.lines([OPENING], 1.1 * fine), 1.0, out)
-    out = np.where(f.lines([[(4.5, 49), (5.4, 55), (5.6, 60)]], 1.0 * fine) & f.mask, 1.0, out)
-    img = Image.fromarray(np.where(out.reshape(h, S, w, S).mean((1, 3)) > 0.5, 255, 0).astype(np.uint8))
-
-    d = ImageDraw.Draw(img)
-    r = max(1, round(1.8 * k))
-    cx += sway * k * 0.45
-    ey = round(top + 27 * k)
-    for side in (-1, 1):
-        ex = round(cx + side * 4.4 * k)
-        if mood == "happy":
-            for dy in (0, 1):
-                d.line([(ex - r, ey + dy), (ex, ey - 2 + dy), (ex + r, ey + dy)], fill=255)
-        elif mood == "bad":
-            d.line((ex - r, ey - r, ex + r, ey + r), fill=255)
-            d.line((ex - r, ey + r, ex + r, ey - r), fill=255)
-        elif mood == "flat":
-            d.rectangle((ex - r, ey, ex + r, ey), fill=255)
+    def result(self, flat=False):
+        """(picture, mask) at device resolution."""
+        small = np.array(self.img.resize(self.size, Image.BOX)) / 255
+        mask = np.array(self.cover.resize(self.size, Image.BOX)) > 127
+        if flat:
+            art = np.where(small > 0.5, 255, 0)
         else:
-            d.rectangle((ex - r, ey - 1, ex + r, ey), fill=255)
-    if not skin:
-        return img
-    my, m = round(top + 38.5 * k), max(2, round(3 * k))
-    bend = {"happy": -1, "bad": 1}.get(mood, 0)
-    d.line([(cx - m, my + bend), (cx - m + 1, my), (cx + m - 1, my), (cx + m, my + bend)], fill=0)
-    return img
+            h, w = small.shape
+            soft = np.array(self.grey.resize(self.size, Image.BOX)) > 127
+            art = np.where(small > np.where(soft, np.tile(BAYER, (h // 8 + 1, w // 8 + 1))[:h, :w], 0.5), 255, 0)
+        return art.astype(np.uint8), mask
+
+
+def grown(mask, n=1):
+    for _ in range(n):
+        wide = mask.copy()
+        wide[1:] |= mask[:-1]
+        wide[:-1] |= mask[1:]
+        wide[:, 1:] |= mask[:, :-1]
+        wide[:, :-1] |= mask[:, 1:]
+        mask = wide
+    return mask
+
+
+def put(img, figure, mask, rim=True):
+    """Lay a figure over a dark picture, with a lit edge that sets it apart."""
+    a = np.array(img)
+    if rim:
+        a[grown(mask, 2)] = 0
+        a[grown(mask)] = 255
+    return Image.fromarray(np.where(mask, figure, a).astype(np.uint8)).copy()
+
+
+def elliot(size, cx, top, k, mood="plain", look=0.0, blink=False, tilt=0.0, light=1.0, flat=False):
+    """The boy in the black hoodie: pale narrow face, wide tired eyes. About 64 units high."""
+    p = Pen(size, cx, top, k, tilt)
+    big = k > 1.3
+    skin = int(255 * min(light, 1))
+    shade = 0 if flat else int(95 * light)
+    cloth = 0 if flat else int(34 * light)
+    p.shape([(0, 44), (14, 44), (22, 47), (33, 52), (39, 60), (42, 92), (0, 92)], cloth, mirror=True, smooth=False)
+    p.shape([(0, 0), (6, 1.4), (12.5, 6.5), (16.6, 15), (18, 26), (17.4, 37), (15, 46), (9, 52), (0, 54)], cloth, mirror=True)
+    # seams of the hood and the two cords
+    seam = 255 if flat else int(150 * light)
+    p.line([(0, 3), (7, 5), (12.6, 12), (14.8, 22), (14.8, 34), (12, 44), (6, 51), (0, 54)], seam, 1.0, both=True)
+    p.line([(4.4, 53), (5, 60), (5, 68)], 255, 1.0, both=True)
+    if big or flat:
+        p.line([(15, 48), (18, 54), (18.6, 66)], seam, 0.9, both=True)
+        p.line([(27, 52), (29, 58), (29, 66)], seam, 0.9, both=True)
+    # neck, face, hollow cheeks
+    p.shape([(0, 38), (5.6, 38), (6, 50), (0, 52)], shade, mirror=True, smooth=False)
+    p.shape([(0, 9), (6.6, 10), (10.4, 15), (11.2, 24), (10.4, 32), (7.6, 39), (3.8, 44), (0, 45)], skin, mirror=True)
+    if big:
+        for side in (1, -1):
+            p.shape([(side * x, y) for x, y in [(11, 27), (8.6, 31), (6.4, 37), (5.6, 41.6), (9, 37.4)]], int(150 * light))
+            p.shape([(side * x, y) for x, y in [(11, 13), (9.2, 20), (9.8, 27), (11.4, 27), (11.6, 18)]], int(120 * light))
+    # short dark hair under the hood
+    p.shape([(-11, 20), (-9.6, 15.6), (-6, 16.8), (-2, 14.6), (2, 16.4), (6, 14.4), (9.4, 16), (11, 20), (11.4, 9), (0, 6), (-11.4, 9)], 0, smooth=False)
+    for side in (1, -1):
+        e = side * 5.0
+        lift = {"bad": 1.4, "happy": -0.8}.get(mood, 0)
+        p.line([(e - side * 3.2, 20.6 - lift * 0.8), (e, 19.4), (e + side * 3.4, 20.6 + lift)], 0, 1.5 if big else 1.1)
+        if blink or mood == "happy":
+            dip = -1.4 if mood == "happy" else 0.8
+            p.line([(e - 3, 25), (e, 25 + dip), (e + 3, 25)], 0, 1.3 if big else 1.0)
+        elif mood == "bad" and not big:
+            p.line([(e - 2, 23), (e + 2, 27)], 0, 1.0)
+            p.line([(e - 2, 27), (e + 2, 23)], 0, 1.0)
+        elif big:
+            p.shape([(e - 3.7, 25), (e - 1.6, 22.8), (e + 1.6, 22.8), (e + 3.7, 25), (e + 1.4, 27.2), (e - 1.4, 27.2), (e - 3.7, 25)], 255)
+            p.line([(e - 3.9, 25), (e - 1.6, 22.7), (e + 1.6, 22.7), (e + 3.9, 25)], 0, 1.4)
+            p.line([(e - 3, 26.4), (e, 27.6), (e + 3, 26.4)], 0, 0.8)
+            p.oval(e + look * 1.5, 25, 1.75, 2.0, 0)
+            p.oval(e + look * 1.5 + 0.6, 24.2, 0.45, 0.45, 255)
+        else:
+            p.oval(e + look, 24.8, 1.7 if k > 0.7 else 2.0, 1.8 if k > 0.7 else 2.0, 0)
+        if big:  # he has not slept for days
+            p.line([(e - 2.4, 29.4), (e + 0.4, 30.4), (e + 2.8, 29.4)], 0, 1.1)
+    if big:
+        p.line([(1.4, 27), (1.9, 30), (2.6, 32.4), (0.4, 33.6), (-1.8, 33.0)], 0, 1.1)
+    else:
+        p.line([(1, 29), (1.6, 32), (-0.6, 32.2)], 0, 0.9)
+    bend = {"happy": -1.4, "bad": 1.2}.get(mood, 0)
+    p.line([(-3.4, 37.6 + bend), (0, 37.6), (3.4, 37.6 + bend)], 0, 1.6 if big else 1.0)
+    if big:
+        p.line([(-1.4, 40.2), (1.4, 40.2)], 0, 1.0)
+    return p.result(flat)
+
+
+def mask_man(size, cx, top, k, tilt=0.0, blink=False, flat=False, jaw=0.0):
+    """The masked showman: top hat, curled moustache, a grin that is too wide. About 72 units high."""
+    p = Pen(size, cx, top, k, tilt)
+    edge = 255
+    # coat, wing collar, bow tie
+    p.shape([(0, 58), (12, 60), (27, 64), (36, 72), (38, 100), (0, 100)], 0, mirror=True, smooth=False)
+    p.shape([(0, 70), (3, 59), (11, 58), (12, 64), (3, 78), (0, 78)], 255, mirror=True, smooth=False)
+    p.shape([(0, 65.5), (8, 62), (8, 71), (0, 67.5)], 0, mirror=True, smooth=False)
+    p.line([(12, 62), (16, 74), (4, 90)], edge, 0.9, both=True, smooth=False)
+    # face
+    p.shape([(0, 18), (12, 19), (18, 26), (19.4, 36), (18, 47), (12.6, 56.4), (5, 60.6), (0, 61.4)], 255, mirror=True)
+    p.line([(18, 26), (19.4, 36), (18, 47), (12.6, 56.4), (5, 60.6), (0, 61.4)], 0, 1.0, both=True)
+    # hat
+    p.shape([(0, -1), (13.6, -1), (12.6, 8), (13, 19), (0, 19)], 0, mirror=True, smooth=False)
+    p.shape([(0, 12), (12.7, 12), (13, 16.6), (0, 16.6)], 255, mirror=True, smooth=False)
+    p.shape([(0, 18), (13, 17.6), (21, 15.6), (25, 16.4), (21, 20.6), (12, 22.8), (0, 23.4)], 0, mirror=True)
+    for side in (1, -1):
+        # raised brows, laughing eye holes, round cheeks
+        p.line([(side * x, y) for x, y in [(3.6, 29), (7, 25.6), (11.6, 25.8), (14.4, 29.4)]], 0, 1.9 if k > 1 else 1.2)
+        if blink:
+            p.line([(side * x, y) for x, y in [(4, 34), (8.4, 32.6), (13, 34)]], 0, 1.2)
+        else:
+            p.shape([(side * x, y) for x, y in [(3.8, 34.6), (6, 31.6), (9, 30.8), (12, 32), (13.6, 35), (9, 33.9), (3.8, 34.6)]], 0)
+        if k > 0.9:
+            p.line([(side * x, y) for x, y in [(11, 37.4), (14.4, 37.6), (16.4, 40.4)]], 0, 0.9)
+    p.line([(-2, 34), (-3.2, 39), (-1.6, 41), (1.6, 41), (3.2, 39), (2, 34)], 0, 1.0)
+    # moustache
+    for side in (1, -1):
+        p.shape([(side * x, y) for x, y in [
+            (0, 42.2), (4, 41.6), (8.6, 43.8), (13, 43.2), (15.6, 39.6), (14.6, 37.4), (17.4, 38), (17, 43),
+            (13, 46.8), (7.6, 47), (3, 45), (0, 44.6)]], 0)
+    # grin
+    drop = 5.6 + jaw
+    p.shape([(0, 47.6), (6, 48.4), (11.6, 46.8), (10, 50.6), (5.4, 47.6 + drop), (0, 48.6 + drop)], 0, mirror=True)
+    p.shape([(0, 48.8), (6, 49.4), (9.4, 48.6), (8, 50.6), (5, 46.2 + drop), (0, 47 + drop)], 255, mirror=True)
+    if k > 0.9:
+        for x in (0, 3.4, 6.6):
+            p.line([(x, 49), (x, 47 + drop)], 0, 0.7, both=x > 0, smooth=False)
+        p.line([(-2.6, 57.4), (0, 58), (2.6, 57.4)], 0, 0.8)
+    return p.result(flat)
+
+
+def robot(size, cx, top, k, light=1.0):
+    """The man himself: cap, glasses, stubble, the jacket with the patch."""
+    p = Pen(size, cx, top, k)
+    p.shape([(0, 45), (11, 46), (25, 50), (33, 56), (36, 92), (0, 92)], int(70 * light), mirror=True, smooth=False)
+    p.line([(0, 52), (0, 80)], 255, 0.9)
+    p.line([(4, 46), (10, 52), (5, 58)], 255, 0.9, both=True, smooth=False)
+    p.shape([(0, 14), (10.6, 15), (11.6, 26), (10.4, 36), (6.4, 43.4), (0, 45.4)], int(255 * light), mirror=True)
+    p.shape([(0, 36), (4, 34.8), (10.6, 32), (9.6, 38), (6, 43.6), (0, 45.6)], int(110 * light), mirror=True)
+    p.shape([(0, 2), (9, 4), (12.6, 10), (13, 17), (0, 17)], 0, mirror=True)
+    p.line([(0, 2), (9, 4), (12.6, 10), (13, 17)], 255, 1.0, both=True)
+    p.shape([(-14, 16), (0, 14.6), (14, 16), (12.6, 20.6), (0, 19.2), (-12.6, 20.6)], 0)
+    p.line([(-12.6, 20.6), (-14, 16), (0, 14.4), (14, 16), (12.6, 20.6)], 255, 1.0)
+    for side in (1, -1):
+        p.shape([(side * x, y) for x, y in [(1.6, 22), (9.4, 22), (9, 28), (2.4, 28)]], 0, smooth=False)
+        p.oval(side * 5.4, 25, 1, 1, 255)
+    p.line([(-11, 23), (11, 23)], 0, 1.0)
+    p.line([(-3.2, 38.4), (3.2, 38.4)], 0, 1.0)
+    return p.result()
+
+
+def badge(size, cx, top, k, mood="plain"):
+    """Elliot as a flat black drawing on the lit background, for the icons."""
+    art, mask = elliot(size, cx, top, k, mood, flat=True)
+    return Image.fromarray(np.where(mask, art, 255).astype(np.uint8))
+
+
+def mask_badge(size, cx, top, k):
+    art, mask = mask_man(size, cx, top, k, flat=True)
+    return Image.fromarray(np.where(mask, art, np.where(grown(mask), 0, 255)).astype(np.uint8)).copy()

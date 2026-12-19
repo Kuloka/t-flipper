@@ -7,6 +7,7 @@
 
 #include <gui/gui_i.h>
 
+#include <dolphin/dolphin.h>
 #include <locale/locale.h>
 #include <momentum/settings.h>
 #include <storage/storage.h>
@@ -141,6 +142,7 @@ static void desktop_mesh_on_result(Desktop* desktop) {
 }
 
 static void desktop_auto_lock_arm(Desktop*);
+static void desktop_show_achievement(Desktop*);
 static void desktop_auto_lock_inhibit(Desktop*);
 static void desktop_start_auto_lock_timer(Desktop*);
 static void desktop_qflipper_resume_timer_callback(void* context);
@@ -362,6 +364,7 @@ static bool desktop_custom_event_callback(void* context, uint32_t event) {
             desktop_auto_lock_arm(desktop);
         }
         desktop->app_running = desktop->applications_browser_open || desktop->launcher_menu_open;
+        desktop_show_achievement(desktop);
 
     } else if(event == DesktopGlobalAutoLock) {
         if(!desktop->app_running && !desktop->locked) {
@@ -456,6 +459,12 @@ static void desktop_tick_event_callback(void* context) {
     furi_assert(context);
     Desktop* app = context;
     scene_manager_handle_tick_event(app->scene_manager);
+
+    const uint32_t scene = scene_manager_get_current_scene(app->scene_manager);
+    charge_clock_poll(
+        app->charge_clock,
+        momentum_settings.charge_clock && !app->app_running &&
+            (scene == DesktopSceneMain || scene == DesktopSceneLocked));
 }
 
 static void desktop_input_event_callback(const void* value, void* context) {
@@ -466,6 +475,22 @@ static void desktop_input_event_callback(const void* value, void* context) {
     if(event->type == InputTypePress) {
         desktop_start_auto_lock_timer(desktop);
     }
+}
+
+static void desktop_any_input_callback(const void* value, void* context) {
+    UNUSED(value);
+    Desktop* desktop = context;
+    charge_clock_touch(desktop->charge_clock);
+}
+
+/* A new achievement opens the Passport once the user is back on the desktop. */
+static void desktop_show_achievement(Desktop* desktop) {
+    if(desktop->app_running || desktop->locked) return;
+    Dolphin* dolphin = furi_record_open(RECORD_DOLPHIN);
+    PetData pet;
+    dolphin_get_pet(dolphin, &pet, false);
+    furi_record_close(RECORD_DOLPHIN);
+    if(pet.unseen) loader_start_detached_with_gui_error(desktop->loader, "Passport", "new");
 }
 
 static void desktop_auto_lock_timer_callback(void* context) {
@@ -773,6 +798,8 @@ static Desktop* desktop_alloc(void) {
     desktop->storage = furi_record_open(RECORD_STORAGE);
     desktop->notification = furi_record_open(RECORD_NOTIFICATION);
     desktop->input_events_pubsub = furi_record_open(RECORD_INPUT_EVENTS);
+    desktop->charge_clock = charge_clock_alloc(desktop->gui);
+    furi_pubsub_subscribe(desktop->input_events_pubsub, desktop_any_input_callback, desktop);
 
     desktop->auto_lock_timer =
         furi_timer_alloc(desktop_auto_lock_timer_callback, FuriTimerTypeOnce, desktop);

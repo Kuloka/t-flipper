@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "glide.h"
 
 #include "../canvas_i.h" // canvas_set_orientation, for the Vertical style
 #include "../elements.h"
@@ -15,6 +16,7 @@ struct Menu {
     View* view;
 
     FuriTimer* scroll_timer;
+    FuriTimer* glide_timer;
 };
 
 typedef struct {
@@ -35,6 +37,7 @@ typedef struct {
 
     size_t scroll_counter;
     size_t vertical_offset;
+    Glide glide; /* list style only */
 } MenuModel;
 
 static void menu_process_up(Menu* menu);
@@ -119,15 +122,22 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         FuriString* name = furi_string_alloc();
         switch(momentum_settings.menu_style) {
         case MenuStyleList: {
-            for(uint8_t i = 0; i < 3; i++) {
+            /* A ring of items: one more at each end comes into view while it turns. */
+            for(int32_t i = -1; i < 4; i++) {
+                const int32_t y = 22 * i + model->glide.window;
+                if(y <= -22 || y >= 64) continue;
                 canvas_set_font(canvas, i == 1 ? FontPrimary : FontSecondary);
-                shift_position = (position + items_count + i - 1) % items_count;
+                shift_position = (position + 2 * items_count + i - 1) % items_count;
                 item = MenuItemArray_get(model->items, shift_position);
-                menu_centered_icon(canvas, item, 4, 3 + 22 * i, 14, 14);
+                canvas_draw_icon_animation(
+                    canvas,
+                    4 + (14 - icon_animation_get_width(item->icon)) / 2,
+                    y + 3 + (14 - icon_animation_get_height(item->icon)) / 2,
+                    item->icon);
                 menu_get_name(item, name, false);
                 size_t scroll_counter = menu_scroll_counter(model, i == 1);
                 elements_scrollable_text_line(
-                    canvas, 22, 14 + 22 * i, 98, name, scroll_counter, false);
+                    canvas, 22, y + 14, 98, name, scroll_counter, false);
             }
             // Frame and scrollbar
             elements_frame(canvas, 0, 21, 128 - 5, 21);
@@ -624,6 +634,14 @@ static void menu_scroll_timer_callback(void* context) {
     with_view_model(menu->view, MenuModel * model, { model->scroll_counter++; }, true);
 }
 
+static void menu_glide_timer_callback(void* context) {
+    Menu* menu = context;
+    bool more = false;
+    with_view_model(
+        menu->view, MenuModel * model, { more = glide_advance(&model->glide); }, true);
+    if(more) furi_timer_start(menu->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
+}
+
 /* These styles move the selection with Left/Right and ignore Up/Down, which is
  * what a plain encoder turn sends by default. */
 static bool menu_style_is_horizontal(MenuStyle style) {
@@ -678,6 +696,7 @@ Menu* menu_alloc(void) {
     view_set_exit_callback(menu->view, menu_exit);
 
     menu->scroll_timer = furi_timer_alloc(menu_scroll_timer_callback, FuriTimerTypePeriodic, menu);
+    menu->glide_timer = furi_timer_alloc(menu_glide_timer_callback, FuriTimerTypeOnce, menu);
 
     with_view_model(
         menu->view,
@@ -695,6 +714,8 @@ Menu* menu_alloc(void) {
 void menu_free(Menu* menu) {
     furi_check(menu);
 
+    furi_timer_stop(menu->glide_timer);
+    furi_timer_free(menu->glide_timer);
     menu_reset(menu);
     with_view_model(menu->view, MenuModel * model, { MenuItemArray_clear(model->items); }, false);
     view_free(menu->view);
@@ -781,6 +802,7 @@ uint32_t menu_get_selected_item(Menu* menu) {
 }
 
 static void menu_set_position(Menu* menu, size_t position) {
+    bool moving = false;
     with_view_model(
         menu->view,
         MenuModel * model,
@@ -794,10 +816,19 @@ static void menu_set_position(Menu* menu, size_t position) {
                 item = MenuItemArray_get(model->items, position);
                 icon_animation_start(item->icon);
 
+                if(momentum_settings.menu_style == MenuStyleList) {
+                    /* the ring has no ends, so the last and the first are neighbours */
+                    const size_t count = MenuItemArray_size(model->items);
+                    const int32_t by = position == (model->position + 1) % count ? 1 : -1;
+                    glide_moved(&model->glide, by, 0, 0, 0, 22);
+                    model->glide.window = model->glide.select;
+                    moving = glide_is_moving(&model->glide);
+                }
                 model->position = position;
             }
         },
         true);
+    if(moving) furi_timer_start(menu->glide_timer, furi_ms_to_ticks(GLIDE_STEP_MS));
 }
 
 static void menu_process_up(Menu* menu) {

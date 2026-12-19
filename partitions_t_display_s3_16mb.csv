@@ -3,5 +3,7 @@
 nvs,data,nvs,0x9000,0x6000,
 phy_init,data,phy,0xf000,0x1000,
 otadata,data,ota,0x10000,0x2000,
+# Screen and buttons of a home-made board, see furi_hal_screen.h. Blank = T-Display S3.
+boardcfg,data,0x40,0x12000,0x1000,
 factory,app,factory,0x20000,0x500000,
 storage,data,fat,0x520000,0xae0000,

@@ -6,12 +6,9 @@
 #include <assets_icons.h>
 #include <esp_system.h> // esp_restart
 
-// Kombiniertes Update (Menüpunkt "Update"): prüft ZUERST die Firmware
-// (wlan_fw_update, OTA von SD), DANACH die SD-Dateien (wlan_sd_update,
-// Delta-Sync). Ein Firmware-Flash rebootet sofort — die SD-Phase läuft daher
-// nur, wenn KEIN FW-Update ansteht (bzw. der User es überspringt); nach einem
-// FW-Flash+Reboot erreicht der nächste "Update"-Aufruf direkt die SD-Phase,
-// weil die FW dann als aktuell erkannt wird (Marker /ext/.fw_version).
+// Update over Wi-Fi: check, download to the card, install into the slot that is not
+// running, restart. The files on the card are left alone: an interrupted sync has
+// damaged cards before, sdcard.zip or the Apps page of the site does that job.
 
 typedef enum {
     UpdCheckingFw = 0,
@@ -27,7 +24,6 @@ typedef enum {
 
 #define UPD_DONE_POPUP_MS 2500
 #define UPD_INFO_POPUP_MS 1500
-#define UPD_SD_DISABLED_POPUP_MS 5000
 
 // Verlässt die Update-Scene: zurück zu Main (aus dem WiFi-Menü) oder — wenn per
 // Launch-Arg "update" aus dem Settings-Menü gestartet, wo kein Main im Stack ist
@@ -55,7 +51,6 @@ static UpdState upd_get_state(WlanApp* app) {
 static void upd_fw_no_cb(GuiButtonType result, InputType type, void* context) {
     WlanApp* app = context;
     if(type == InputTypeShort && result == GuiButtonTypeLeft) {
-        // "No" auf FW-Dialog → Firmware überspringen, mit SD weitermachen.
         view_dispatcher_send_custom_event(
             app->view_dispatcher, WlanAppCustomEventFwUpdateSkip);
     }
@@ -124,11 +119,11 @@ static void upd_show_sd_progress(WlanApp* app, const char* status) {
 static void upd_show_confirm_fw_download(WlanApp* app) {
     char line[64];
     snprintf(
-        line, sizeof(line), "Download official %s?",
+        line, sizeof(line), "Download %s?",
         wlan_fw_update_get_remote_version(app->fw_update));
     widget_reset(app->widget);
     widget_add_string_element(
-        app->widget, 64, 20, AlignCenter, AlignBottom, FontPrimary, "Firmware update");
+        app->widget, 64, 20, AlignCenter, AlignBottom, FontPrimary, "New version");
     widget_add_string_element(
         app->widget, 64, 38, AlignCenter, AlignBottom, FontSecondary, line);
     widget_add_button_element(app->widget, GuiButtonTypeLeft, "No", upd_fw_no_cb, app);
@@ -139,12 +134,14 @@ static void upd_show_confirm_fw_download(WlanApp* app) {
 
 static void upd_show_confirm_fw_install(WlanApp* app) {
     char line[64];
+    const bool own = wlan_update_source_get() == WlanUpdateSourceTFlipper;
     snprintf(
-        line, sizeof(line), "Replace port with %s?",
+        line, sizeof(line), own ? "Install %s?" : "Replace T-FLIPPER with %s?",
         wlan_fw_update_get_remote_version(app->fw_update));
     widget_reset(app->widget);
     widget_add_string_element(
-        app->widget, 64, 20, AlignCenter, AlignBottom, FontPrimary, "Official firmware");
+        app->widget, 64, 20, AlignCenter, AlignBottom, FontPrimary,
+        own ? "Downloaded" : "Another firmware");
     widget_add_string_element(
         app->widget, 64, 38, AlignCenter, AlignBottom, FontSecondary, line);
     widget_add_button_element(app->widget, GuiButtonTypeLeft, "No", upd_fw_no_cb, app);
@@ -156,7 +153,7 @@ static void upd_show_confirm_fw_install(WlanApp* app) {
 static void upd_show_uptodate(WlanApp* app) {
     popup_reset(app->popup);
     popup_set_header(app->popup, "Update", 64, 10, AlignCenter, AlignTop);
-    popup_set_text(app->popup, "Already up-to-date", 64, 36, AlignCenter, AlignCenter);
+    popup_set_text(app->popup, "This is the latest version", 64, 36, AlignCenter, AlignCenter);
     popup_set_context(app->popup, app);
     popup_set_callback(app->popup, upd_info_popup_cb);
     popup_set_timeout(app->popup, UPD_INFO_POPUP_MS);
@@ -199,31 +196,6 @@ static void upd_show_error(WlanApp* app, const char* msg) {
     view_dispatcher_switch_to_view(app->view_dispatcher, WlanAppViewWidget);
 }
 
-// SD-Phase starten (nach FW aktuell oder übersprungen).
-//
-// Temporarily disabled (not removed): a user's card got reformatted after an
-// interrupted "Update SD" run left files corrupted, twice, before the
-// Manifest-driven content check (wlan_sd_update.c) was in place -- do not
-// re-enable this until that fix has real hardware mileage. Shows an info
-// popup and leaves instead of ever calling wlan_sd_update_start(); nothing
-// on the SD card is touched by the Update flow while this is in effect.
-static void upd_start_sd(WlanApp* app) {
-    popup_reset(app->popup);
-    popup_set_header(app->popup, "SD sync disabled", 64, 6, AlignCenter, AlignTop);
-    popup_set_text(
-        app->popup,
-        "Update SD is off for now.\nCopy sdcard.zip via USB\nto update manually.",
-        64,
-        20,
-        AlignCenter,
-        AlignTop);
-    popup_set_context(app->popup, app);
-    popup_set_callback(app->popup, upd_info_popup_cb);
-    popup_set_timeout(app->popup, UPD_SD_DISABLED_POPUP_MS);
-    popup_enable_timeout(app->popup);
-    view_dispatcher_switch_to_view(app->view_dispatcher, WlanAppViewPopup);
-}
-
 // FW-Check-Phase starten (nach Quellenwahl).
 static void upd_start_fw_check(WlanApp* app) {
     upd_set_state(app, UpdCheckingFw);
@@ -236,9 +208,7 @@ static void upd_start_fw_check(WlanApp* app) {
 void wlan_app_scene_fw_update_on_enter(void* context) {
     WlanApp* app = context;
     app->fw_update_flow = false; // Flow erreicht → Flag konsumiert
-    bool source_sor3nt = wlan_update_source_get_sor3nt();
-    wlan_fw_update_set_source(app->fw_update, source_sor3nt);
-    wlan_sd_update_set_source(app->sd_update, source_sor3nt);
+    wlan_fw_update_set_source(app->fw_update, wlan_update_source_get());
     upd_start_fw_check(app);
 }
 
@@ -259,8 +229,7 @@ bool wlan_app_scene_fw_update_on_event(void* context, SceneManagerEvent event) {
             upd_leave(app);
             consumed = true;
         } else if(event.event == WlanAppCustomEventFwUpdateSkip) {
-            // Firmware übersprungen → mit der SD-Phase weitermachen.
-            upd_start_sd(app);
+            upd_leave(app);
             consumed = true;
         } else if(event.event == WlanAppCustomEventFwUpdateStart) {
             upd_set_state(app, UpdFwDownloading);
@@ -279,7 +248,8 @@ bool wlan_app_scene_fw_update_on_event(void* context, SceneManagerEvent event) {
         if(st == UpdCheckingFw) {
             FwUpdatePhase ph = wlan_fw_update_get_phase(app->fw_update);
             if(ph == FwUpdateUpToDate) {
-                upd_start_sd(app); // FW aktuell → SD prüfen
+                upd_set_state(app, UpdSdInfo);
+                upd_show_uptodate(app);
             } else if(ph == FwUpdateAvailable) {
                 upd_set_state(app, UpdConfirmFwDownload);
                 upd_show_confirm_fw_download(app);

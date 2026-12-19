@@ -11,6 +11,7 @@
 #include <esp_adc/adc_cali.h>
 #include <esp_adc/adc_cali_scheme.h>
 #include <esp_adc/adc_oneshot.h>
+#include "furi_hal_screen.h"
 #include <esp_err.h>
 #include <esp_attr.h>
 #include <sys/time.h>
@@ -177,6 +178,9 @@ static void furi_hal_power_ensure_initialized(void) {
     furi_hal_power.init_attempted = true;
     furi_hal_power.charge_voltage_limit =
         furi_hal_power_quantize_charge_limit(FURI_HAL_POWER_FULL_BATTERY_VOLTAGE_V);
+
+    /* A home-made board has no known battery divider. */
+    if(furi_hal_screen_is_custom()) return;
 
     adc_unit_t adc_unit = ADC_UNIT_1;
     adc_channel_t adc_channel = ADC_CHANNEL_0;
@@ -503,7 +507,9 @@ void furi_hal_power_shutdown(void) {
 
     /* Power down peripherals (CC1101 + WS2812) */
 #ifdef BOARD_PIN_PWR_EN
-    gpio_set_level((gpio_num_t)BOARD_PIN_PWR_EN, 0);
+    if(!furi_hal_screen_uses_pin(BOARD_PIN_PWR_EN)) {
+        gpio_set_level((gpio_num_t)BOARD_PIN_PWR_EN, 0);
+    }
 #endif
 
     /* Wake on the BOOT/encoder button (GPIO0, active low). Its external

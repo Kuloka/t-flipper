@@ -14,6 +14,10 @@
 #define TAG "Input"
 #define INPUT_POLL_MS 4U
 
+__attribute__((weak)) bool input_is_two_buttons(void) {
+    return false;
+}
+
 const char* input_get_key_name(InputKey key) {
     switch(key) {
     case InputKeyUp:

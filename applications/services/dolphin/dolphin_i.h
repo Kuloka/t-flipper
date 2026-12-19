@@ -16,6 +16,8 @@ typedef enum {
     DolphinEventTypeSettingsGet,
     DolphinEventTypeSettingsSet,
     DolphinEventTypePrepareSleep,
+    DolphinEventTypePet,
+    DolphinEventTypePetSeen,
 } DolphinEventType;
 
 typedef struct {
@@ -25,11 +27,14 @@ typedef struct {
         DolphinDeed deed;
         DolphinStats* stats;
         DolphinSettings* settings;
+        PetData* pet;
     };
 } DolphinEvent;
 
 struct Dolphin {
     DolphinState* state;
+    PetData pet;
+    bool pet_dirty;
     FuriPubSub* pubsub;
     FuriMessageQueue* event_queue;
     FuriEventLoop* event_loop;

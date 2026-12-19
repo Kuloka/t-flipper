@@ -248,6 +248,7 @@ static void notification_process_notification_message(
     float speaker_volume_setting = app->settings.speaker_volume;
     bool force_volume = false;
     bool reset_display = false;
+    bool red = false, green = false, blue = false;
 
     while(notification_message != NULL) {
         switch(notification_message->type) {
@@ -316,8 +317,22 @@ static void notification_process_notification_message(
             }
             break;
         case NotificationMessageTypeLedRed:
+            red = notification_message->data.led.value > 0;
+            break;
         case NotificationMessageTypeLedGreen:
+            green = notification_message->data.led.value > 0;
+            break;
         case NotificationMessageTypeLedBlue:
+            blue = notification_message->data.led.value > 0;
+            break;
+        case NotificationMessageTypeVibro:
+            /* Green or red together with a buzz is how apps report a result. The
+             * ring takes only that, in the Live effect; see below for the rest. */
+            if(notification_message->data.vibro.on && !blue && red != green) {
+                furi_hal_light_hint(
+                    green ? FuriHalLightHintOk : FuriHalLightHintError, 0);
+            }
+            break;
         case NotificationMessageTypeLedBlinkStart:
         case NotificationMessageTypeLedBlinkStop:
         case NotificationMessageTypeLedBlinkColor:
@@ -725,6 +740,69 @@ static void render_wipe(NotificationApp* app) {
     furi_hal_light_refresh();
 }
 
+/* Live: the ring shows what the device does, and the plain color in between. The
+ * first match wins: result, signal level, search, charging. */
+#define LIVE_MAX_PIXELS 16
+
+static void render_live(NotificationApp* app) {
+    static uint32_t drawn[LIVE_MAX_PIXELS];
+    static float level;
+    uint32_t next[LIVE_MAX_PIXELS] = {0};
+    const uint16_t n = MIN(furi_hal_light_pixel_count(), LIVE_MAX_PIXELS);
+    if(n == 0) return;
+
+    float k = clamp01(app->settings.led_brightness);
+    k = k * k * k * 255.0f; /* same gamma as notification_unpack_color */
+    const uint8_t full = k < 4.0f ? 4 : (uint8_t)k; /* a signal must be visible */
+    uint8_t value = 0;
+
+    const bool ok = furi_hal_light_hint_get(FuriHalLightHintOk, 700, NULL);
+    if(ok || furi_hal_light_hint_get(FuriHalLightHintError, 700, NULL)) {
+        for(uint16_t i = 0; i < n; i++) next[i] = ok ? (uint32_t)full << 8 : (uint32_t)full << 16;
+        level = 0.0f;
+    } else if(furi_hal_light_hint_get(FuriHalLightHintLevel, 400, &value)) {
+        /* Up at once, down slowly, or short packets would not be seen. */
+        level = value > level ? value : level + (value - level) * 0.12f;
+        const float lit = level * n / 255.0f;
+        for(uint16_t i = 0; i < n; i++) {
+            const uint8_t v = (uint8_t)(full * clamp01(lit - i));
+            const uint8_t half = v / 2;
+            next[i] = i < n / 2     ? (uint32_t)v << 8 :
+                      i < n * 3 / 4 ? (uint32_t)v << 16 | (uint32_t)half << 8 :
+                                      (uint32_t)v << 16;
+        }
+    } else if(furi_hal_light_hint_get(FuriHalLightHintSearch, 700, NULL)) {
+        const uint16_t head = (led_effect_phase / 3) % n;
+        for(uint16_t i = 0; i < 3 && i < n; i++) {
+            const uint8_t v = full >> (i * 2);
+            next[(head + n - i) % n] = (uint32_t)(v / 2) << 8 | v;
+        }
+    } else if(!app->led_idle_off) {
+        uint8_t r, g, b;
+        notification_unpack_color(app, &r, &g, &b);
+        for(uint16_t i = 0; i < n; i++) next[i] = (uint32_t)r << 16 | (uint32_t)g << 8 | b;
+        /* The battery fills up, the pixel it works on breathes. */
+        if(furi_hal_light_hint_get(FuriHalLightHintCharge, 60000, &value) && value <= 100) {
+            const uint16_t done = value * n / 100;
+            const uint32_t p = led_effect_phase % 60;
+            for(uint16_t i = 0; i < n; i++) {
+                const uint8_t v = i < done  ? full :
+                                  i == done ? full * (p < 30 ? p : 59 - p) / 30 :
+                                              0;
+                next[i] = (uint32_t)v << 8;
+            }
+        }
+    }
+
+    /* Phase 1 is the first frame after another effect has used the ring. */
+    if(led_effect_phase > 1 && memcmp(next, drawn, sizeof(next)) == 0) return;
+    memcpy(drawn, next, sizeof(next));
+    for(uint16_t i = 0; i < n; i++) {
+        furi_hal_light_set_pixel(i, next[i] >> 16, (next[i] >> 8) & 255, next[i] & 255);
+    }
+    furi_hal_light_refresh();
+}
+
 static void notification_led_effect_tick(void* context) {
     furi_assert(context);
     NotificationApp* app = context;
@@ -737,6 +815,7 @@ static void notification_led_effect_tick(void* context) {
         case LedEffectCylon:     render_cylon(app);     break;
         case LedEffectSparkle:   render_sparkle(app);   break;
         case LedEffectWipe:      render_wipe(app);      break;
+        case LedEffectLive:      render_live(app);      break;
         default: break; /* Solid/Off don't tick */
     }
 }
@@ -766,6 +845,7 @@ void notification_apply_led_color(NotificationApp* app) {
         case LedEffectCylon:
         case LedEffectSparkle:
         case LedEffectWipe:
+        case LedEffectLive:
             led_effect_phase = 0;
             notification_led_effect_tick(app);          /* render frame 0 immediately */
             if(app->led_effect_timer) {
@@ -797,11 +877,13 @@ void notification_apply_led_color(NotificationApp* app) {
 static void notification_led_off_timer_cb(void* context) {
     furi_assert(context);
     NotificationApp* app = context;
+    app->led_idle_off = true;
+    /* Live goes dark by itself, and still lights up when something happens. */
+    if(app->settings.led_effect == LedEffectLive) return;
     if(app->led_effect_timer && furi_timer_is_running(app->led_effect_timer)) {
         furi_timer_stop(app->led_effect_timer);
     }
     furi_hal_light_set_rgb_all(0, 0, 0);
-    app->led_idle_off = true;
 }
 
 /* ─────────────────────────── UI color (LCD foreground) ─────────────────────
@@ -974,7 +1056,7 @@ static NotificationApp* notification_app_alloc(void) {
     app->settings.led_color = 0;  /* Off by default */
     app->settings.led_brightness = 0.30f; /* 30% pre-gamma → ~2.7% drive after cubic gamma; gentle ambient */
     app->settings.led_off_delay_ms = 0; /* Always on by default; user can pick a timeout */
-    app->settings.led_effect = (uint8_t)LedEffectSolid; /* Default: static color */
+    app->settings.led_effect = (uint8_t)LedEffectLive; /* Default: quiet until something happens */
     app->settings.led_speed_tick_ms = 33; /* Default ~30fps */
     app->settings.ui_color_index = 1; /* Default: Orange (preserves stock Flipper UI) */
     app->settings.ui_fg_color_index = 0; /* Default: Black (preserves stock contrast) */

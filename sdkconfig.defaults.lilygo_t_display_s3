@@ -8,6 +8,8 @@ CONFIG_PARTITION_TABLE_FILENAME="partitions_t_display_s3_16mb.csv"
 # No second firmware slot, so no multiboot layout, rollback or key to hold.
 # GPIO6, the T-Embed's recovery key, is the LCD chip select here.
 # CONFIG_MOMENTUM_MULTIBOOT is not set
+# The logo in the bootloader is wired for the T-Embed panel.
+# CONFIG_MOMENTUM_BOOT_LOGO is not set
 # CONFIG_BOOTLOADER_FACTORY_RESET is not set
 # CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE is not set
 # Files live in the same flash as the code. Running the code from PSRAM keeps it

@@ -26,6 +26,14 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_multiboot_16mb.csv"
 CONFIG_PARTITION_TABLE_FILENAME="partitions_multiboot_16mb.csv"
 CONFIG_MOMENTUM_MULTIBOOT=y
 
+# Start-up time. The bootloader draws the logo at once (T-Embed CC1101 pins, turn
+# it off for other boards). The image is not hashed again on power-on: if a broken
+# one crashes, the reset that follows is not a power-on and it is hashed then.
+CONFIG_MOMENTUM_BOOT_LOGO=y
+CONFIG_BOOTLOADER_SKIP_VALIDATE_ON_POWER_ON=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+# CONFIG_SPIRAM_MEMTEST is not set
+
 # ESP32-S3 is dual-core Xtensa — keep unicore for Furi compatibility
 CONFIG_FREERTOS_UNICORE=y
 

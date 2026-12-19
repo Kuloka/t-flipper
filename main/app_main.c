@@ -16,6 +16,7 @@
 #include <esp_timer.h>
 
 #include "boot_splash.h"
+#include "crash_log.h"
 
 static const char* TAG = "Main";
 
@@ -72,47 +73,6 @@ static bool service_stack_is_psram_safe(const char* appid) {
            strcmp(appid, "dialogs") == 0;
 }
 
-static void log_internal_registry(
-    const char* label,
-    const FlipperInternalApplication* apps,
-    size_t count) {
-    if(count == 0) {
-        ESP_LOGI(TAG, "%s: none", label);
-        return;
-    }
-
-    for(size_t i = 0; i < count; ++i) {
-        ESP_LOGI(
-            TAG,
-            "%s[%u]: appid=%s name=%s stack=%lu",
-            label,
-            (unsigned)i,
-            apps[i].appid ? apps[i].appid : "(null)",
-            apps[i].name ? apps[i].name : "(null)",
-            (unsigned long)apps[i].stack_size);
-    }
-}
-
-static void log_external_registry(
-    const char* label,
-    const FlipperExternalApplication* apps,
-    size_t count) {
-    if(count == 0) {
-        ESP_LOGI(TAG, "%s: none", label);
-        return;
-    }
-
-    for(size_t i = 0; i < count; ++i) {
-        ESP_LOGI(
-            TAG,
-            "%s[%u]: name=%s launch=%s",
-            label,
-            (unsigned)i,
-            apps[i].name ? apps[i].name : "(null)",
-            apps[i].path ? apps[i].path : "(null)");
-    }
-}
-
 static bool registry_contains_appid(
     const FlipperInternalApplication* apps,
     size_t count,
@@ -139,24 +99,8 @@ static bool registry_contains_launch(
     return false;
 }
 
-static void log_registry_snapshot(void) {
-    ESP_LOGI(
-        TAG,
-        "Registry counts: services=%u startup=%u apps=%u settings=%u extsettings=%u external=%u internal_external=%u system=%u debug=%u",
-        (unsigned)FLIPPER_SERVICES_COUNT,
-        (unsigned)FLIPPER_ON_SYSTEM_START_COUNT,
-        (unsigned)FLIPPER_APPS_COUNT,
-        (unsigned)FLIPPER_SETTINGS_APPS_COUNT,
-        (unsigned)FLIPPER_EXTSETTINGS_APPS_COUNT,
-        (unsigned)FLIPPER_EXTERNAL_APPS_COUNT,
-        (unsigned)FLIPPER_INTERNAL_EXTERNAL_APPS_COUNT,
-        (unsigned)FLIPPER_SYSTEM_APPS_COUNT,
-        (unsigned)FLIPPER_DEBUG_APPS_COUNT);
-
-    log_internal_registry("service", FLIPPER_SERVICES, FLIPPER_SERVICES_COUNT);
-    log_internal_registry("settings", FLIPPER_SETTINGS_APPS, FLIPPER_SETTINGS_APPS_COUNT);
-    log_external_registry("extsettings", FLIPPER_EXTSETTINGS_APPS, FLIPPER_EXTSETTINGS_APPS_COUNT);
-
+/* Only what is wrong: a full listing over a 115200 baud console held the boot up. */
+static void check_registry(void) {
     if(!registry_contains_appid(FLIPPER_SERVICES, FLIPPER_SERVICES_COUNT, "bt")) {
         ESP_LOGW(TAG, "Bluetooth service appid 'bt' is not present in FLIPPER_SERVICES");
     }
@@ -201,7 +145,7 @@ void app_main(void) {
     boot_splash_run();
     furi_hal_init();
     flipper_init();
-    log_registry_snapshot();
+    check_registry();
 
     for(size_t i = 0; i < FLIPPER_SERVICES_COUNT; i++) {
         FuriThread* thread;
@@ -227,6 +171,7 @@ void app_main(void) {
             // partition. Install it before anything reads the card, so a fresh
             // card is complete by the time settings and asset packs load.
             // No-op on personal builds, which have no such partition.
+            crash_log_save();
             asset_installer_run();
             // Storage publishes its record after GUI-backed SD status setup. Opening the
             // record here waits for that point and loads settings before desktop starts.

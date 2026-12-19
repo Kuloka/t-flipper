@@ -1,7 +1,7 @@
 #include "png_icon.h"
+#include "inflate.h"
 
 #include <furi.h>
-#include <miniz.h>
 
 #include <esp_heap_caps.h>
 
@@ -24,12 +24,7 @@ typedef struct {
     size_t written;
 } PngInflateSink;
 
-/* tinfl flushes its internal 32 KB buffer through here; returning 0 aborts.
- * The callback path is deliberate: tinfl_decompress_mem_to_mem() sets
- * TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF and resolves LZ77 back-references
- * directly in the output buffer -- with a ~1 KB icon buffer, a distance that
- * reaches past what has been decoded so far reads BEFORE the buffer start.
- * This path uses the internal 32 KB dictionary instead. */
+/* Returning 0 aborts: the picture holds more data than its header promised. */
 static int png_put_buf(const void* buf, int len, void* user) {
     PngInflateSink* sink = user;
     if(len <= 0) return 1;
@@ -190,9 +185,7 @@ bool momentum_png_icon_load(
     raw = png_alloc(raw_size);
     if(!raw) goto done;
     PngInflateSink sink = {.out = raw, .capacity = raw_size, .written = 0};
-    size_t idat_consumed = idat_size;
-    if(!tinfl_decompress_mem_to_callback(
-           idat, &idat_consumed, png_put_buf, &sink, TINFL_FLAG_PARSE_ZLIB_HEADER) ||
+    if(!inflate_to_callback(idat, idat_size, true, png_put_buf, &sink) ||
        sink.written != raw_size) {
         goto done;
     }

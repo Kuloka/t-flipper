@@ -33,6 +33,8 @@
 
 /* ---- LCD (ST7789, i80 8-bit) ---- */
 #define BOARD_LCD_BUS_I80       1
+/* Another screen can be described in flash, see furi_hal_screen.h. */
+#define BOARD_SCREEN_CONFIG     1
 #define BOARD_PIN_LCD_D0        39
 #define BOARD_PIN_LCD_D1        40
 #define BOARD_PIN_LCD_D2        41

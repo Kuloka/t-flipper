@@ -51,11 +51,15 @@ export async function loadTEmbed(screen: THREE.Texture, small: boolean): Promise
     pcb_gold: ["board", gold],
     pcb_connector: ["board", solid("#d9d4c7", 0.55)],
   });
+  const picked = (mesh: THREE.Object3D, key: "ok" | "back") => rig.touch.push([mesh, key]);
   const spinner = rig.add("wheel", new THREE.Group(), WHEEL_X);
   for (const mesh of [meshes.wheel, meshes.knob]) {
     mesh.position.x = -WHEEL_X;
     spinner.add(mesh);
   }
+
+  picked(spinner, "ok");
+  picked(meshes.keys, "back");
 
   // Display: the glass fills the window of the cover, the module lies behind it.
   const glass = solid("#050506", 0.12);
@@ -63,7 +67,7 @@ export async function loadTEmbed(screen: THREE.Texture, small: boolean): Promise
   rig.block("display", solid("#0d0e10", 0.35), [50, 27, 1.5], [-12.4, 0, 0.7], 0.3);
   rig.block("display", solid("#dfe9ee", 0.4), [3, 26, 0.9], [-38.6, 0, 0.8], 0.1);
   rig.block("display", solid("#57a7d8", 0.4), [0.8, 26, 1], [-39.4, 0, 0.75], 0.1);
-  rig.add("display", picture(screen, 43), -11.6, 0, -1.72);
+  picked(rig.add("display", picture(screen, 43), -11.6, 0, -1.72), "ok");
 
   // CC1101 board on the 8-pin header of the main board.
   rig.block("cc1101", pcb, [30, 15, 1], [-23, -8.6, 12.7], 0.2);

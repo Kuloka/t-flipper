@@ -2,6 +2,7 @@
 #include <furi_hal_version.h>
 
 #include <gui/gui.h>
+#include <gui/elements.h>
 #include <dolphin/dolphin.h>
 #include <dolphin/helpers/dolphin_state.h>
 
@@ -15,8 +16,18 @@
  * icon names, so a pack's Passport art could never bind while this app asked for
  * OFW's. */
 
+typedef enum {
+    PassportPageCard,
+    PassportPageStory,
+    PassportPageAchievements,
+    PassportPageCount = PassportPageAchievements + (PET_ACHIEVEMENTS + 3) / 4,
+} PassportPage;
+
 typedef struct {
     FuriSemaphore* semaphore;
+    PetData pet;
+    uint8_t page;
+    uint32_t news; /* achievements to announce, the lowest bit first */
     DolphinStats* stats;
     ViewPort* view_port;
     bool progress_total;
@@ -24,6 +35,23 @@ typedef struct {
 
 static void input_callback(InputEvent* input, void* _ctx) {
     PassportContext* ctx = _ctx;
+
+    if(ctx->news) {
+        if(input->type != InputTypeShort) return;
+        ctx->news = input->key == InputKeyBack ? 0 : ctx->news & (ctx->news - 1);
+        /* announced from the desktop: that is where the user goes back to */
+        if(!ctx->news) furi_semaphore_release(ctx->semaphore);
+        view_port_update(ctx->view_port);
+        return;
+    }
+
+    if(input->type == InputTypeShort || input->type == InputTypeRepeat) {
+        const bool next = input->key == InputKeyRight || input->key == InputKeyDown;
+        const bool back = input->key == InputKeyLeft || input->key == InputKeyUp;
+        if(next && ctx->page + 1 < PassportPageCount) ctx->page++;
+        if(back && ctx->page) ctx->page--;
+        if(next || back) view_port_update(ctx->view_port);
+    }
 
     if((input->type == InputTypeShort) && (input->key == InputKeyOk)) {
         ctx->progress_total = !ctx->progress_total;
@@ -35,8 +63,77 @@ static void input_callback(InputEvent* input, void* _ctx) {
     }
 }
 
+static void passport_draw_news(Canvas* canvas, const PassportContext* ctx) {
+    const PetAchievement* it = &pet_achievements[__builtin_ctz(ctx->news)];
+    canvas_draw_icon(canvas, 1, 8, &I_passport_happy_46x49);
+    canvas_set_font(canvas, FontSecondary);
+    canvas_draw_str(canvas, 52, 14, "New achievement");
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str(canvas, 52, 29, it->name);
+    canvas_set_font(canvas, FontSecondary);
+    elements_text_box(canvas, 52, 35, 76, 24, AlignLeft, AlignTop, it->how, false);
+}
+
+static void passport_draw_story(Canvas* canvas, const PassportContext* ctx) {
+    static const char* const likes[DolphinAppMAX] = {
+        "radio", "RFID", "cards", "remotes", "keys", "scripts", "apps"};
+    const PetData* pet = &ctx->pet;
+    uint8_t best = 0;
+    for(uint8_t i = 1; i < DolphinAppMAX; i++) {
+        if(pet->count[i] > pet->count[best]) best = i;
+    }
+    char line[40];
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str(canvas, 2, 10, pet_stage(ctx->stats->level));
+    canvas_set_font(canvas, FontSecondary);
+    snprintf(line, sizeof(line), "Together: %u days", pet->days);
+    canvas_draw_str(canvas, 2, 24, line);
+    snprintf(line, sizeof(line), "In a row: %u, best %u", pet->streak, pet->best_streak);
+    canvas_draw_str(canvas, 2, 35, line);
+    snprintf(line, sizeof(line), "Done: %lu things", (unsigned long)pet->total);
+    canvas_draw_str(canvas, 2, 46, line);
+    snprintf(line, sizeof(line), "Likes: %s", pet->total ? likes[best] : "nothing yet");
+    canvas_draw_str(canvas, 2, 57, line);
+}
+
+static void passport_draw_achievements(Canvas* canvas, const PassportContext* ctx) {
+    char line[24];
+    snprintf(
+        line, sizeof(line), "%d of %d", __builtin_popcount(ctx->pet.earned), PET_ACHIEVEMENTS);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str(canvas, 2, 10, "Achievements");
+    canvas_set_font(canvas, FontSecondary);
+    canvas_draw_str_aligned(canvas, 121, 10, AlignRight, AlignBottom, line);
+
+    const uint32_t first = (ctx->page - PassportPageAchievements) * 4;
+    for(uint32_t i = first; i < first + 4 && i < PET_ACHIEVEMENTS; i++) {
+        const int32_t y = 13 + (i - first) * 13;
+        const bool earned = ctx->pet.earned & (1u << i);
+        canvas_draw_rframe(canvas, 2, y + 2, 9, 9, 1);
+        if(earned) canvas_draw_box(canvas, 4, y + 4, 5, 5);
+        /* what is not earned yet says how to earn it */
+        canvas_draw_str(
+            canvas, 15, y + 10, earned ? pet_achievements[i].name : pet_achievements[i].how);
+    }
+}
+
 static void render_callback(Canvas* canvas, void* _ctx) {
     PassportContext* ctx = _ctx;
+
+    if(ctx->news || ctx->page != PassportPageCard) {
+        canvas_clear(canvas);
+        if(ctx->news) {
+            passport_draw_news(canvas, ctx);
+            return;
+        }
+        if(ctx->page == PassportPageStory) {
+            passport_draw_story(canvas, ctx);
+        } else {
+            passport_draw_achievements(canvas, ctx);
+        }
+        elements_scrollbar(canvas, ctx->page, PassportPageCount);
+        return;
+    }
     DolphinStats* stats = ctx->stats;
 
     char level_str[12];
@@ -102,15 +199,17 @@ static void render_callback(Canvas* canvas, void* _ctx) {
 }
 
 int32_t passport_app(void* p) {
-    UNUSED(p);
     FuriSemaphore* semaphore = furi_semaphore_alloc(1, 0);
     ViewPort* view_port = view_port_alloc();
 
     Dolphin* dolphin = furi_record_open(RECORD_DOLPHIN);
     DolphinStats stats = dolphin_stats(dolphin);
+    PassportContext* ctx = malloc(sizeof(PassportContext));
+    dolphin_get_pet(dolphin, &ctx->pet, true);
     furi_record_close(RECORD_DOLPHIN);
 
-    PassportContext* ctx = malloc(sizeof(PassportContext));
+    ctx->page = PassportPageCard;
+    ctx->news = p && strcmp(p, "new") == 0 ? ctx->pet.unseen : 0;
     ctx->stats = &stats;
     ctx->view_port = view_port;
     ctx->semaphore = semaphore;

@@ -10,6 +10,11 @@ from pathlib import Path
 
 from PIL import Image
 
+def frame(path):
+    """A compiled frame: one zero, then rows with the first pixel in the lowest bit."""
+    return Image.frombytes("1", (128, 64), path.read_bytes()[1:], "raw", "1;IR")
+
+
 pack = Path(sys.argv[1])
 out = Path(__file__).resolve().parent.parent / "src" / "assets"
 scenes, rows = [], []
@@ -17,7 +22,7 @@ for name in re.findall(r"^Name: (\S+)", (pack / "Anims/manifest.txt").read_text(
     meta = (pack / "Anims" / name / "meta.txt").read_text()
     order = re.search(r"Frames order: (.*)", meta).group(1).split()
     rate = int(re.search(r"Frame rate: (\d+)", meta).group(1))
-    rows.append([Image.open(pack / "Anims" / name / f"frame_{n}.png") for n in order])
+    rows.append([frame(pack / "Anims" / name / f"frame_{n}.bm") for n in order])
     scenes.append({"name": name.split("_")[-1].capitalize(), "frames": len(order), "rate": rate})
 sheet = Image.new("1", (128 * max(map(len, rows)), 64 * len(rows)), 1)
 for y, row in enumerate(rows):

@@ -12,12 +12,14 @@
  * mirrors how Bruce drives the same hardware.
  */
 
+#include "furi_hal_screen.h"
 #include "furi_hal_light.h"
 #include "furi_hal_resources.h"
 #include "boards/board.h"
 
 #include <driver/ledc.h>
 #include <driver/gpio.h>
+#include <esp_timer.h>
 #include <esp_log.h>
 
 #ifdef BOARD_PIN_WS2812_DATA
@@ -42,12 +44,8 @@ static uint8_t led_r = 0, led_g = 0, led_b = 0;
 #endif
 
 static uint32_t furi_hal_light_backlight_duty_from_value(uint8_t value) {
-#if BOARD_LCD_BL_ACTIVE_LOW
-    /* Active-low backlight (e.g. P-channel high-side switch) */
-    return UINT8_MAX - value;
-#else
-    return value;
-#endif
+    /* Active low with a P-channel high-side switch, for example. */
+    return (furi_hal_screen()->flags & FuriHalScreenBacklightLow) ? UINT8_MAX - value : value;
 }
 
 #ifdef BOARD_PIN_WS2812_DATA
@@ -104,31 +102,34 @@ void furi_hal_light_init(void) {
      * latches this pin LOW with gpio_hold so the backlight stays off in deep
      * sleep; the latch survives the deep-sleep wake reset, so we must clear it
      * here before LEDC can drive the pin again. No-op on a cold boot. */
-    gpio_hold_dis((gpio_num_t)gpio_lcd_bl.pin);
+    const int backlight = furi_hal_screen()->bl;
+    if(backlight >= 0) {
+        gpio_hold_dis((gpio_num_t)backlight);
 
-    /* Configure LEDC timer for backlight PWM */
-    ledc_timer_config_t timer_conf = {
-        .speed_mode = BACKLIGHT_LEDC_SPEED,
-        .duty_resolution = BACKLIGHT_LEDC_DUTY_RES,
-        .timer_num = BACKLIGHT_LEDC_TIMER,
-        .freq_hz = BACKLIGHT_LEDC_FREQ,
-        .clk_cfg = LEDC_AUTO_CLK,
-    };
-    ESP_ERROR_CHECK(ledc_timer_config(&timer_conf));
+        /* Configure LEDC timer for backlight PWM */
+        ledc_timer_config_t timer_conf = {
+            .speed_mode = BACKLIGHT_LEDC_SPEED,
+            .duty_resolution = BACKLIGHT_LEDC_DUTY_RES,
+            .timer_num = BACKLIGHT_LEDC_TIMER,
+            .freq_hz = BACKLIGHT_LEDC_FREQ,
+            .clk_cfg = LEDC_AUTO_CLK,
+        };
+        ESP_ERROR_CHECK(ledc_timer_config(&timer_conf));
 
-    /* Configure LEDC channel on backlight pin */
-    ledc_channel_config_t channel_conf = {
-        .speed_mode = BACKLIGHT_LEDC_SPEED,
-        .channel = BACKLIGHT_LEDC_CHANNEL,
-        .timer_sel = BACKLIGHT_LEDC_TIMER,
-        .intr_type = LEDC_INTR_DISABLE,
-        .gpio_num = gpio_lcd_bl.pin,
-        .duty = furi_hal_light_backlight_duty_from_value(255),
-        .hpoint = 0,
-    };
-    ESP_ERROR_CHECK(ledc_channel_config(&channel_conf));
+        /* Configure LEDC channel on backlight pin */
+        ledc_channel_config_t channel_conf = {
+            .speed_mode = BACKLIGHT_LEDC_SPEED,
+            .channel = BACKLIGHT_LEDC_CHANNEL,
+            .timer_sel = BACKLIGHT_LEDC_TIMER,
+            .intr_type = LEDC_INTR_DISABLE,
+            .gpio_num = backlight,
+            .duty = furi_hal_light_backlight_duty_from_value(255),
+            .hpoint = 0,
+        };
+        ESP_ERROR_CHECK(ledc_channel_config(&channel_conf));
 
-    ESP_LOGI(TAG, "Backlight PWM initialized on GPIO%d", gpio_lcd_bl.pin);
+        ESP_LOGI(TAG, "Backlight PWM initialized on GPIO%d", backlight);
+    }
 
 #ifdef BOARD_PIN_WS2812_DATA
     furi_hal_light_ws2812_init();
@@ -136,7 +137,7 @@ void furi_hal_light_init(void) {
 }
 
 void furi_hal_light_set(Light light, uint8_t value) {
-    if(light & LightBacklight) {
+    if((light & LightBacklight) && furi_hal_screen()->bl >= 0) {
         ledc_set_duty(
             BACKLIGHT_LEDC_SPEED,
             BACKLIGHT_LEDC_CHANNEL,
@@ -203,3 +204,26 @@ void furi_hal_light_set_pixel(uint16_t idx, uint8_t r, uint8_t g, uint8_t b) {
 void furi_hal_light_refresh(void) {}
 uint16_t furi_hal_light_pixel_count(void) { return 0; }
 #endif
+
+/* One word per hint, so a reader never sees half of one: 24 bits of time, 8 of value. */
+static volatile uint32_t light_hints[FuriHalLightHintCount];
+
+void furi_hal_light_hint(FuriHalLightHint hint, uint8_t value) {
+    if(hint >= FuriHalLightHintCount) return;
+    const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000) & 0xFFFFFF;
+    /* Scanners report dozens of channels between two frames of the ring. */
+    const uint32_t last = light_hints[hint];
+    if(hint == FuriHalLightHintLevel && last && ((now - (last >> 8)) & 0xFFFFFF) < 30 &&
+       (last & 255) > value) {
+        return;
+    }
+    light_hints[hint] = now << 8 | value;
+}
+
+bool furi_hal_light_hint_get(FuriHalLightHint hint, uint32_t max_age_ms, uint8_t* value) {
+    const uint32_t last = hint < FuriHalLightHintCount ? light_hints[hint] : 0;
+    const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000) & 0xFFFFFF;
+    if(!last || ((now - (last >> 8)) & 0xFFFFFF) > max_age_ms) return false;
+    if(value) *value = last & 255;
+    return true;
+}

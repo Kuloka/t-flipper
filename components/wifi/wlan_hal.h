@@ -85,6 +85,10 @@ bool wlan_hal_start_manual_time_sync(void);
 /** Temporarily release/reacquire the WiFi driver without changing the user's
  *  enabled switch. Desktop uses this around apps which own the WiFi hardware. */
 void wlan_hal_suspend_user_radio(void);
+
+/** Keep the background connection while apps run: something outside of them serves
+ *  it. An app that takes the WiFi hardware for itself still gets it. */
+void wlan_hal_set_keep_for_apps(bool keep);
 bool wlan_hal_resume_user_radio(void);
 
 /** Fully stop/deinit STA for a WiFi mode change while keeping the user's WiFi

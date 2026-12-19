@@ -68,6 +68,14 @@ def main():
             "description": description, **({"storage": True} if name == "storage.bin" else {}),
         })
 
+    if args.channel == "stable" and not args.storage:
+        # What the device asks for, see wlan_update_source.c. Pages cannot redirect, so
+        # the latest image is there twice.
+        ota = OUT / "ota" / args.board
+        ota.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.build_dir / "furi_esp32.bin", ota / "furi_esp32.bin")
+        (ota / "version.txt").write_text(args.version + "\n", encoding="utf-8")
+
     path = OUT / "manifest.json"
     manifest = json.loads(path.read_text(encoding="utf-8"))
     today = date.today().isoformat()

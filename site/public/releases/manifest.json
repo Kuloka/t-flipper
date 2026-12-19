@@ -1,8 +1,248 @@
 {
   "project": "T-EMBED FIRMWARE",
   "codename": "MOMENTUM OWN",
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "releases": [
+    {
+      "version": "2.4.0-own.9",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Phone Screen: open a page on your phone in the same Wi-Fi, see the screen of the device and press its buttons",
+        "A clock on the whole screen while the device charges, after a minute without a key. Off in Settings > Desktop",
+        "The pet remembers what you do together: days in a row and 16 achievements, in Settings > Passport",
+        "Menus glide when you scroll. Off in Settings > Desktop",
+        "Themes show their own character: a capybara in Momentum, a spiked mask with lit eyes in Watch Dogs",
+        "All strokes of a letter have the same thickness on every screen size",
+        "Updates over Wi-Fi come from this page now: Settings > Update Firmware",
+        "For the new pictures in the themes replace asset_packs on the SD card with the one from sdcard.zip"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "sdcardSize": 13520208,
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.9/t-embed-cc1101/bootloader.bin",
+          "sha256": "06f83e6f9f361323d51a890a3430abb5c94c15030ea246adb062ff93faa1c517",
+          "size": 21648,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.9/t-embed-cc1101/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.9/t-embed-cc1101/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.9/t-embed-cc1101/furi_esp32.bin",
+          "sha256": "eb601cb01b9ec68e9a7e30fa1cf5439c26f971bfa9bd6327249c5a0a9a1b6cc0",
+          "size": 3896160,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.9",
+      "board": "t-display-s3",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Phone Screen: open a page on your phone in the same Wi-Fi, see the screen of the device and press its buttons",
+        "A clock on the whole screen while the device charges, after a minute without a key. Off in Settings > Desktop",
+        "The pet remembers what you do together: days in a row and 16 achievements, in Settings > Passport",
+        "Menus glide when you scroll. Off in Settings > Desktop",
+        "Themes show their own character: a capybara in Momentum, a spiked mask with lit eyes in Watch Dogs",
+        "All strokes of a letter have the same thickness on every screen size",
+        "For the new pictures in the themes set Files to Replace all files in Options. Your own files are lost then"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Display S3 (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.9/t-display-s3/bootloader.bin",
+          "sha256": "8c51fa0edf469bbda2f107e92221be3a623e9a5fd48d5aba5f978ab2200ce4c2",
+          "size": 18800,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.9/t-display-s3/partition-table.bin",
+          "sha256": "eb62a4821449b20cc147cc78f7f83c86f392273df2470465d292378b39635b3a",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.9/t-display-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.9/t-display-s3/furi_esp32.bin",
+          "sha256": "60d0f8be23a6007c81d552496356610b1adb18f5ee4fc6ab62bcdf7254bc81b1",
+          "size": 3832320,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x520000",
+          "url": "v2.4.0-own.9/t-display-s3/storage.bin",
+          "sha256": "a9160cfceb431b84a1007db479090f17a382c51655860dc219c9d48826b60b74",
+          "size": 11403264,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.8",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "The LED ring shows signal strength, NFC at work, the charge and results. After an update turn it on in Settings > Sound & Display > LED Effect: Live",
+        "PC Deck: volume, pause and next track for your computer, the track and the load of CPU and GPU on the screen",
+        "Boot screen to choose: dolphin, Mr. Robot, your own picture or none, in Settings > Desktop",
+        "Apps and themes go onto the card over USB from this page, and any GIF becomes a theme",
+        "The logo lights up as soon as the power is on, and the start is shorter",
+        "qFlipper finds the device: the automatic switch of own.7 never saw the computer",
+        "Themes made of PNG files load again, and the Mr. Robot theme needs no conversion",
+        "After a crash the device says so and writes the reason to crash_log.txt",
+        "File updates over Wi-Fi unpack again"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "sdcardSize": 13446939,
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.8/t-embed-cc1101/bootloader.bin",
+          "sha256": "06f83e6f9f361323d51a890a3430abb5c94c15030ea246adb062ff93faa1c517",
+          "size": 21648,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.8/t-embed-cc1101/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.8/t-embed-cc1101/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.8/t-embed-cc1101/furi_esp32.bin",
+          "sha256": "2b645c4ca5582f8cb335f18e038806b924e4016b9b02121e7e565b4430def406",
+          "size": 3881264,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.8",
+      "board": "t-display-s3",
+      "channel": "stable",
+      "date": "2026-12-19",
+      "notes": [
+        "PC Deck: volume, pause and next track for your computer, the track and the load of CPU and GPU on the screen",
+        "Boot screen to choose: dolphin, Mr. Robot, your own picture or none, in Settings > Desktop",
+        "Apps and themes go onto the card over USB from this page, and any GIF becomes a theme",
+        "The start is shorter",
+        "Runs on any ESP32-S3 with its own screen: size and pins come from the installer, not from the build",
+        "Two buttons: click is up and down, hold is Back and OK, both switch to left and right",
+        "The touch version of the board is found by itself",
+        "qFlipper finds the device: the automatic switch of own.7 never saw the computer",
+        "Themes made of PNG files load again, and the Mr. Robot theme needs no conversion",
+        "After a crash the device says so and writes the reason to crash_log.txt"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Display S3 (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.8/t-display-s3/bootloader.bin",
+          "sha256": "8c51fa0edf469bbda2f107e92221be3a623e9a5fd48d5aba5f978ab2200ce4c2",
+          "size": 18800,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.8/t-display-s3/partition-table.bin",
+          "sha256": "eb62a4821449b20cc147cc78f7f83c86f392273df2470465d292378b39635b3a",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.8/t-display-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.8/t-display-s3/furi_esp32.bin",
+          "sha256": "a466382c904ed810930e25119eca9c373f52eae6733536b44b474ce1c8cca6cb",
+          "size": 3817488,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x520000",
+          "url": "v2.4.0-own.8/t-display-s3/storage.bin",
+          "sha256": "a73d5a53549f11d73991b8036b2d5d1bf6ef57a3f5dd6b040b62dd04e6a96b69",
+          "size": 11403264,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
     {
       "version": "2.4.0-own.7",
       "board": "t-embed-cc1101",

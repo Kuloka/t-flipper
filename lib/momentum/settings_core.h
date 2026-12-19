@@ -82,6 +82,8 @@ typedef struct {
     BrowserPathMode browser_path_mode;
     bool dark_mode;
     bool file_naming_prefix_after;
+    bool smooth_menus;
+    bool charge_clock;
 } MomentumSettings;
 
 /* Every persisted setting is described once, in momentum_settings_entries.

@@ -1,5 +1,6 @@
 #include "furi_hal.h"
 #include "boards/board.h"
+#include "furi_hal_screen.h"
 #include <furi_hal_gpio.h>
 #include <esp_log.h>
 #include <nvs_flash.h>
@@ -14,10 +15,12 @@ void furi_hal_init_early(void) {
 
 #ifdef BOARD_PIN_PWR_EN
     /* Power-enable must be set early — powers CC1101, BQ27220 fuel gauge, WS2812 */
-    static const GpioPin pwr_en = {.port = NULL, .pin = BOARD_PIN_PWR_EN};
-    furi_hal_gpio_init_simple(&pwr_en, GpioModeOutputPushPull);
-    furi_hal_gpio_write(&pwr_en, true);
-    ESP_LOGI(TAG, "PWR_EN GPIO%d set HIGH", BOARD_PIN_PWR_EN);
+    if(!furi_hal_screen_uses_pin(BOARD_PIN_PWR_EN)) {
+        static const GpioPin pwr_en = {.port = NULL, .pin = BOARD_PIN_PWR_EN};
+        furi_hal_gpio_init_simple(&pwr_en, GpioModeOutputPushPull);
+        furi_hal_gpio_write(&pwr_en, true);
+        ESP_LOGI(TAG, "PWR_EN GPIO%d set HIGH", BOARD_PIN_PWR_EN);
+    }
 #endif
 
 #ifdef BOARD_PIN_NRF24_CSN
@@ -38,10 +41,11 @@ void furi_hal_init_early(void) {
     ESP_LOGI(TAG, "NRF24_CE GPIO%d set LOW (standby)", BOARD_PIN_NRF24_CE);
 #endif
 
-    /* Bring up the backlight and panel before the slower radio, USB, and
-     * storage HAL work so the screen is visible during the rest of boot. */
-    furi_hal_light_init();
+    /* Bring up the panel and backlight before the slower radio, USB, and
+     * storage HAL work so the screen is visible during the rest of boot. The
+     * light comes second: until then the panel holds noise. */
     furi_hal_display_init();
+    furi_hal_light_init();
 
     ESP_LOGI(TAG, "Early init complete");
 }

@@ -1,5 +1,6 @@
 import type { Device } from "./device/rig";
 import type * as THREE from "three";
+import { landscape, type Panel } from "./services/boardConfig";
 
 /** How the device stands in the picture. */
 export interface Pose {
@@ -28,6 +29,12 @@ export interface Board {
   /** How to get into the bootloader when the device does not answer. */
   boot: string;
   load(screen: THREE.Texture, small: boolean): Promise<Device>;
+  /** Pixels of the display. */
+  screen: { width: number; height: number };
+  /** Home-made: the screen and the pins are the user's choice. */
+  custom?: boolean;
+  /** Whose files are installed, if not its own. */
+  files?: string;
   pose: Pose;
   parts: Part[];
   /** Grouped by the thing you touch. */
@@ -37,14 +44,75 @@ export interface Board {
 }
 
 const ALL: [number, number] = [0, 99];
+const STORAGE = { offset: 0x520000, size: 0xae0000 };
+
+/** An ESP32-S3 with a screen of one's own. It runs the files of the T-Display S3. */
+export function customBoard(panel: Panel): Board {
+  const { width, height } = landscape(panel);
+  const w = Math.max(58, panel.mm + 42);
+  const h = Math.max(34, (panel.mm * height) / width + 10);
+  return {
+    id: "custom",
+    name: "Other screen",
+    files: "t-display-s3",
+    custom: true,
+    screen: { width, height },
+    boot: "Unplug the board, hold its BOOT button while you plug the cable back in, then press Install again.",
+    load: (screen) => import("./device/custom").then((m) => m.buildCustom(screen, panel)),
+    pose: { yaw: 0.34, pitch: 0.24, width: w * 1.25, height: h * 1.3, explode: 0, keep: ALL },
+    parts: [
+      {
+        anchor: "screen",
+        title: "Display",
+        chip: panel.name,
+        text: "The size is not compiled in. The firmware reads it when it starts and scales the picture to fit.",
+        pose: { yaw: -0.6, pitch: 0.3, width: w * 1.5, height: h * 1.7, explode: 1, keep: ALL },
+      },
+      {
+        anchor: "buttons",
+        title: "Buttons",
+        chip: "Two or six",
+        text: "Six buttons work like on a Flipper. With two, a click moves up and down, a hold is Back and OK.",
+        pose: { yaw: 0.55, pitch: 0.3, width: w * 1.1, height: h * 1.3, explode: 0.3, keep: ALL },
+      },
+      {
+        anchor: "esp32",
+        title: "Module",
+        chip: "ESP32-S3 N16R8",
+        text: "It has to be an S3 with 16 MB of flash and 8 MB of octal PSRAM. Other ESP32 chips cannot run this.",
+        pose: { yaw: 2.75, pitch: 0.4, width: w * 1.2, height: h * 1.5, explode: 0.7, keep: ALL },
+      },
+    ],
+    controls: [
+      {
+        part: "Six buttons",
+        keys: [
+          ["Up, down, left, right", "Arrows"],
+          ["OK, Back", "The same"],
+          ["Hold", "Long press"],
+        ],
+      },
+      {
+        part: "Two buttons",
+        keys: [
+          ["Click", "Up and down"],
+          ["Hold", "Back and OK"],
+          ["Click both", "Switch to left, right"],
+        ],
+      },
+    ],
+    storage: STORAGE,
+  };
+}
 
 export const BOARDS: Board[] = [
   {
     id: "t-embed-cc1101",
-    name: "T-Embed CC1101",
+    name: "T-Embed",
     boot: "Unplug the device, press the wheel in and hold it while you plug the cable back in, then press Install again.",
+    screen: { width: 320, height: 170 },
     load: (screen, small) => import("./device/tembed").then((m) => m.loadTEmbed(screen, small)),
-    pose: { yaw: 0.3, pitch: 0.2, width: 112, height: 62, explode: 0, keep: ALL },
+    pose: { yaw: 0.3, pitch: 0.2, width: 118, height: 55, explode: 0, keep: ALL },
     parts: [
       {
         anchor: "wheel",
@@ -99,6 +167,7 @@ export const BOARDS: Board[] = [
     id: "t-display-s3",
     name: "T-Display S3",
     boot: "Unplug the board, hold the BOOT button while you plug the cable back in, then press Install again.",
+    screen: { width: 320, height: 170 },
     load: (screen) => import("./device/tdisplay").then((m) => m.loadTDisplay(screen)),
     pose: { yaw: 0.34, pitch: 0.24, width: 80, height: 44, explode: 0, keep: ALL },
     parts: [
@@ -106,14 +175,14 @@ export const BOARDS: Board[] = [
         anchor: "screen",
         title: "Display",
         chip: "ST7789, 320 x 170",
-        text: "1.9 inches, the same resolution as on the T-Embed, driven over a parallel bus.",
+        text: "1.9 inches, the same resolution as on the T-Embed, on a parallel bus. The touch version is found by itself.",
         pose: { yaw: -0.62, pitch: 0.3, width: 92, height: 60, explode: 1, keep: ALL },
       },
       {
         anchor: "buttons",
         title: "Two buttons",
         chip: "BOOT and KEY (GPIO 14)",
-        text: "Clicks, holds and both together give all the keys of a Flipper. The list is under Controls.",
+        text: "Click for up and down, hold for Back and OK, click both to switch to left and right.",
         pose: { yaw: 0.5, pitch: 0.3, width: 86, height: 48, explode: 0.5, keep: [2, 99], look: "board" },
       },
       {
@@ -142,26 +211,33 @@ export const BOARDS: Board[] = [
       {
         part: "BOOT",
         keys: [
-          ["Click", "Down"],
-          ["Hold", "Up"],
+          ["Click", "Up"],
+          ["Hold", "Back"],
         ],
       },
       {
         part: "KEY",
         keys: [
-          ["Click", "OK"],
-          ["Hold", "Back"],
+          ["Click", "Down"],
+          ["Hold", "OK"],
         ],
       },
       {
         part: "Both",
         keys: [
-          ["Hold BOOT, click KEY", "Right"],
-          ["Hold KEY, click BOOT", "Left"],
-          ["Hold both", "Long OK"],
+          ["Click", "Switch up, down to left, right"],
+          ["Hold", "Long OK"],
+        ],
+      },
+      {
+        part: "Touch version",
+        keys: [
+          ["Edges", "Arrows"],
+          ["Middle", "OK"],
+          ["Top left corner", "Back"],
         ],
       },
     ],
-    storage: { offset: 0x520000, size: 0xae0000 },
+    storage: STORAGE,
   },
 ];

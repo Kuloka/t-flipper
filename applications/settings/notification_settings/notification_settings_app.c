@@ -325,7 +325,7 @@ static void led_timeout_changed(VariableItem* item) {
     notification_message_save_settings(app->notification); /* persist */
 }
 
-#define LED_EFFECT_COUNT 9
+#define LED_EFFECT_COUNT 10
 const char* const led_effect_text[LED_EFFECT_COUNT] = {
     "Solid",     /* 0 */
     "Off",       /* 1 */
@@ -336,6 +336,7 @@ const char* const led_effect_text[LED_EFFECT_COUNT] = {
     "Cylon",     /* 6 */
     "Sparkle",   /* 7 */
     "Wipe",      /* 8 */
+    "Live",      /* 9 */
 };
 
 static void led_effect_changed(VariableItem* item) {

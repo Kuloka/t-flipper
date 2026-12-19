@@ -62,6 +62,22 @@ void furi_hal_light_set_pixel(uint16_t idx, uint8_t r, uint8_t g, uint8_t b);
  *  No-op on boards without an addressable LED ring. */
 void furi_hal_light_refresh(void);
 
+/** What the device is busy with. The "Live" effect of the ring shows it. Cheap, and
+ *  safe to call from any thread. */
+typedef enum {
+    FuriHalLightHintLevel, /**< a level, 0-255: signal strength, load */
+    FuriHalLightHintSearch, /**< looking for something */
+    FuriHalLightHintOk,
+    FuriHalLightHintError,
+    FuriHalLightHintCharge, /**< percent while charging, 255 when not */
+    FuriHalLightHintCount,
+} FuriHalLightHint;
+
+void furi_hal_light_hint(FuriHalLightHint hint, uint8_t value);
+
+/** @return false when there was no such hint in the last max_age_ms */
+bool furi_hal_light_hint_get(FuriHalLightHint hint, uint32_t max_age_ms, uint8_t* value);
+
 /** Number of WS2812 pixels on this board (0 if no addressable ring). */
 uint16_t furi_hal_light_pixel_count(void);
 

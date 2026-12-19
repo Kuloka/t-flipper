@@ -99,9 +99,16 @@ export function drawSplash(ctx: Ctx, time: number, version: string) {
   const t = Math.min(time, SPLASH_MS);
   rect(ctx, 0, 0, SCREEN_W, SCREEN_H, "#000");
 
-  // A radio carrier, decoded from left to right into the logo.
   const decode = progress(t, 380, 950);
   const front = Math.floor(decode * (SCREEN_W + 60)) - 10;
+
+  // The bootloader leaves the letters on the panel, unlit.
+  for (const { x: c, y: r } of LOGO) {
+    const x = LOGO_X + c * CELL;
+    if (x > front) rect(ctx, x, LOGO_Y + r * CELL, 4, 4, amber(0.28));
+  }
+
+  // A radio carrier, decoded from left to right, lights them.
   if (decode < 1) {
     const half = clamp(t / 160) * (SCREEN_W / 2);
     const from = Math.max(front + 1, SCREEN_W / 2 - half);

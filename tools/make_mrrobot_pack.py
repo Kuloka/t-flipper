@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the MrRobot asset pack: hooded hacker, terminal, night fair, subway.
+"""Draw the MrRobot asset pack: the mask, Elliot, terminal, arcade, subway.
 
 Everything is drawn here from shapes and text; no picture, logo or still from
 the TV series is used.
@@ -9,228 +9,230 @@ the TV series is used.
 writes OUT_DIR/MrRobot/{Anims,Icons,Fonts}. Copy that folder to
 /ext/asset_packs on the card and pick it in Momentum > Interface > Graphics.
 
-In the PNG files black is a drawn pixel (dark on the device) and white is the
-lit background, as in the other packs.
+The pictures are written in the compiled format of Flipper packs (.bm, .bmx):
+raw bits, 1 is a drawn pixel, dark on the device. Firmware before own.8 cannot
+read PNG packs.
 """
 import argparse
 import math
 import random
 import re
 import shutil
+import struct
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from mrrobot_art import H, S, W, Figure, badge, dither, glitch, grid, load_glyphs, night, text, text_width
+from mrrobot_art import (
+    H, S, W, badge, dither, elliot, glitch, grid, grown, load_glyphs, mask_badge, mask_man, put, robot, text, text_width,
+)
 
 
 # ------------------------------------------------------------------ animations
 
 
-def anim_hoodie():
-    """Face to face, code running behind."""
+def anim_mask():
+    """A pirate broadcast: the masked man looks into the camera and laughs."""
+    rng = random.Random(4)
+    frames = []
+    count = 24
+    for n in range(count):
+        phase = n / count * 2 * math.pi
+        if n in (17, 18):
+            noise = np.random.default_rng(n).random((H, W)) < 0.45
+            img = Image.fromarray(np.where(noise, 255, 0).astype(np.uint8))
+            ImageDraw.Draw(img).rectangle((8, 21, 119, 43), fill=0)
+            x = (W - text_width("FSOCIETY", 2)) // 2
+            frames.append(glitch(text_on(img, x, 39, "FSOCIETY", 2), rng, 3))
+            continue
+        light = np.full((H, W), 0.0)
+        light[::2] = 0.18 + 0.05 * math.sin(phase)
+        light[(n * 5) % 80 % H :][:3] = 0.4  # the rolling bar of a camera
+        back = np.random.default_rng(n + 90).random((H, W)) < light
+        art, mask = mask_man((W, H), 64, 1, 1.02, tilt=0.045 * math.sin(phase), blink=n in (8, 9),
+                             jaw=[0, 1.4, 2.4, 1.2][n % 4] if 10 <= n < 17 else 0)
+        img = put(np.where(back, 255, 0).astype(np.uint8), art, mask)
+        frames.append(glitch(img, rng, 5) if n in (16, 19) else img)
+    return frames, 6
+
+
+def text_on(img, x, y, string, scale=1, fill=255):
+    text(img, x, y, string, fill, scale)
+    return img
+
+
+def anim_elliot():
+    """Close up. He looks past you, blinks, code runs in the dark behind him."""
     rng = random.Random(7)
     frames = []
-    code = "0123456789abcdef{}[]();=<>/*+$#"
     columns = [(c, rng.randrange(8), rng.choice([1, 1, 2])) for c in range(22)]
-    flicker = [1, 0.9, 1, 0.75, 1, 1.1, 1, 0.5, 0.8, 1, 1, 0.9, 1.1, 1, 0.75, 1]
-    scan = np.arange(H)[:, None] % 2 == 0
-    for n, light in enumerate(flicker):
-        layer = Image.new("L", (W, H), 0)
+    looks = [0] * 5 + [-1] * 5 + [0] * 3 + [1] * 5 + [0] * 6
+    for n, look in enumerate(looks):
+        back = Image.new("L", (W, H), 0)
         for c, start, speed in columns:
-            head = (start * 8 + n * 4 * speed) % 64
-            for k in range(5):
-                glyph = random.Random(c * 97 + (head // 8 - k) % 8 * 13).choice(code)
-                text(layer, c * 6 - 2, (head - k * 8) % 64 + 7, glyph)
-        back = np.where(scan, np.array(layer), 0)
-        figure, mask = night((W, H), 64, 3, 1.12, light, side=0.8 * math.sin(n / 16 * 2 * math.pi),
-                             mood="flat" if n in (9, 10) else "plain")
-        margin = mask | np.roll(mask, 3, 1) | np.roll(mask, -3, 1) | np.roll(mask, -3, 0)
-        img = Image.fromarray(np.where(mask, figure, np.where(margin, 0, back)).astype(np.uint8))
-        frames.append(glitch(img, rng, 4) if n in (7, 14) else img)
+            head = (start * 8 + n * 8 * speed // 3) % 64
+            for j in range(4):
+                glyph = random.Random(c * 97 + (head // 8 - j) % 8 * 13).choice("01")
+                text(back, c * 6 - 2, (head - j * 8) % 64 + 7, glyph)
+        art, mask = elliot((W, H), 64, -8, 1.5, look=look, blink=n in (3, 13, 21), light=1.0)
+        img = put(back, art, mask)
+        frames.append(glitch(img, rng, 4) if n in (10, 22) else img)
     return frames, 6
 
 
 def anim_terminal():
-    lines = [
-        ("$ ", "whoami"),
-        ("", "nobody"),
-        ("$ ", "./wake_up --all"),
-        ("", "#"),
-        ("", "13 nodes answered"),
-        ("$ ", "rm -rf ./fear"),
-        ("$ ", "echo hi, stranger"),
-        ("", "hi, stranger"),
-    ]
     frames = []
 
-    def draw(lines_shown, cursor):
+    def show(lines, cursor=False):
         img = Image.new("L", (W, H), 0)
         d = ImageDraw.Draw(img)
         d.rectangle((0, 0, W - 1, 8), fill=255)
-        text(img, 3, 7, "root@tflipper", 0)
-        for k in range(3):
-            d.rectangle((108 + k * 6, 3, 110 + k * 6, 5), fill=0)
-        shown = lines_shown[-6:]
-        for r, line in enumerate(shown):
+        text(img, 3, 7, "elliot@fsociety", 0)
+        x = 3
+        for r, line in enumerate(lines[-6:]):
             x = text(img, 3, 18 + r * 9, line)
-            if r == len(shown) - 1 and cursor:
-                d.rectangle((x, 11 + r * 9, x + 4, 18 + r * 9), fill=255)
+        if cursor:
+            r = min(len(lines), 6) - 1
+            d.rectangle((x + 1, 11 + r * 9, x + 5, 18 + r * 9), fill=255)
         frames.append(img)
 
+    # "hello, friend" in big letters first
+    phrase = "hello, friend."
+    for n in [*range(0, len(phrase) + 1), *[len(phrase)] * 6]:
+        img = Image.new("L", (W, H), 0)
+        first, second = phrase[:6], phrase[7:]
+        x = text(img, 8, 28, first[: min(n, 6)], 255, 2)
+        y = 28
+        if n > 6:
+            x, y = text(img, 8, 50, second[: n - 7] if n > 7 else "", 255, 2), 50
+        if n < len(phrase) or len(frames) % 2:
+            ImageDraw.Draw(img).rectangle((x + 1, y - 14, x + 9, y + 1), fill=255)
+        frames.append(img)
     done = []
-    for prompt, body in lines:
-        if prompt:
-            for n in range(0, len(body), 3):
-                draw(done + [prompt + body[:n]], True)
-            draw(done + [prompt + body], True)
-        elif body == "#":
-            for n in (2, 4, 6, 8, 10):
-                body = "scanning [" + "#" * n + "." * (10 - n) + "]"
-                draw(done + [body], False)
-        done.append(prompt + body)
-    for n in range(6):
-        draw(done + ["$ "], n % 2 == 0)
+    for command, answer in (("ls", "fsociety.dat"), ("./fsociety.dat", "")):
+        for n in range(0, len(command) + 1, 3):
+            show(done + ["$ " + command[:n]], True)
+        done.append("$ " + command)
+        if answer:
+            done.append(answer)
+    for n in (3, 7, 12, 16):
+        show(done + ["[" + "#" * n + "." * (16 - n) + "]"])
+    art, mask = mask_man((W, H), 94, 12, 0.72)
+    for n in range(8):
+        img = Image.new("L", (W, H), 0)
+        img = put(img, art, mask)
+        text(img, 4, 24, "we are")
+        text(img, 4, 36, "fsociety")
+        if n % 2 == 0:
+            ImageDraw.Draw(img).rectangle((4, 42, 8, 49), fill=255)
+        frames.append(glitch(img, random.Random(n), 6) if n < 2 else img)
     return frames, 6
 
 
-def anim_pier():
-    """A ferris wheel over a dark pier, watched by someone in a hood."""
+def anim_arcade():
+    """The arcade on the boardwalk. Two letters of its sign keep dying."""
     rng = random.Random(3)
-    stars = [(rng.randrange(W), rng.randrange(34), rng.randrange(12)) for _ in range(34)]
+    stars = [(rng.randrange(W), rng.randrange(20), rng.randrange(12)) for _ in range(22)]
     frames = []
-    count = 12
-    cx, cy, r = 88, 28, 24
+    count = 24
+    cx, cy, r = 104, 24, 20
     for n in range(count):
         big = Image.new("L", (W * S, H * S), 0)
         d = ImageDraw.Draw(big)
-        turn = n / count * 2 * math.pi / 12
+        turn = n / count * 2 * math.pi / 5
 
         def p(angle, radius):
             return ((cx + radius * math.cos(angle)) * S, (cy + radius * math.sin(angle)) * S)
 
-        for radius, fill, width in ((r, 255, 4), (17, 150, 3)):
+        for radius, fill, width in ((r, 255, 4), (r - 6, 130, 3)):
             d.ellipse([(cx - radius) * S, (cy - radius) * S, (cx + radius) * S, (cy + radius) * S], outline=fill, width=width)
-        for k in range(12):
-            a = turn + k * math.pi / 6
-            d.line([p(a, 2), p(a, r)], fill=170, width=2)
-        for foot in (-13, 13):
-            d.line([(cx * S, cy * S), ((cx + foot) * S, 56 * S)], fill=255, width=6)
+        for j in range(10):
+            d.line([p(turn + j * math.pi / 5, 2), p(turn + j * math.pi / 5, r)], fill=150, width=2)
+        for foot in (-11, 11):
+            d.line([(cx * S, cy * S), ((cx + foot) * S, 54 * S)], fill=255, width=5)
         img = dither(np.asarray(big) / 255)
         for x, y, phase in stars:
             if (n + phase) % 12 > 1:
                 img.putpixel((x, y), 255)
         d = ImageDraw.Draw(img)
-        d.ellipse((cx - 2, cy - 2, cx + 2, cy + 2), fill=255)
-        for k in range(12):
-            a = turn + k * math.pi / 6
+        for j in range(10):
+            a = turn + j * math.pi / 5
             gx, gy = round(cx + r * math.cos(a)), round(cy + r * math.sin(a))
-            d.rectangle((gx - 2, gy, gx + 2, gy + 4), fill=0, outline=255)
-            if k % 3 == 0:
-                d.rectangle((gx - 1, gy + 1, gx + 1, gy + 3), fill=255)
-        # pier, railing and the sea under it
-        d.rectangle((0, 54, W, H), fill=0)
-        d.line((0, 54, W, 54), fill=255)
-        for x in range(4, W, 12):
-            d.line((x, 48, x, 54), fill=255)
-        d.line((0, 48, W, 48), fill=255)
-        for row in range(57, H, 2):
-            way = 1 if row % 4 == 1 else -1
-            for x in range(W):
-                wave = math.sin(x * 0.5 + row * 1.7 + n / count * 2 * math.pi * way)
-                if wave > 0.55 and (abs(x - cx) < 30 or (x + row) % 5 == 0):
-                    img.putpixel((x, row), 255)
-        # the figure, from behind
-        d.polygon([(7, 54), (8, 44), (13, 38), (18, 36), (28, 36), (33, 38), (38, 44), (39, 54)], fill=0, outline=255)
-        d.polygon([(15, 38), (13, 30), (15, 23), (19, 18), (23, 15), (27, 18), (31, 23), (33, 30), (31, 38)], fill=0, outline=255)
-        for yy in range(18, 52, 2):
-            img.putpixel((23, yy), 255)
-        for line in ([(18, 25), (17, 33)], [(28, 25), (29, 33)], [(14, 46), (14, 52)], [(32, 46), (32, 52)]):
-            d.line(line, fill=255)
+            d.rectangle((gx - 2, gy, gx + 2, gy + 3), fill=0, outline=255)
+        # the building
+        d.rectangle((3, 8, 89, 54), fill=0, outline=255)
+        d.rectangle((6, 11, 86, 33), fill=0, outline=255)
+        for j in range(21):  # bulbs run round the sign
+            if (j + n) % 3 == 0:
+                d.point((8 + j * 4 - 2, 9), fill=255)
+                d.point((8 + j * 4 - 2, 35), fill=255)
+        dying = n in (0, 1, 3, 12, 14) or n >= 18
+        for j, letter in enumerate("FUN"):
+            if j == 0 or not dying:
+                for bold in (0, 1):
+                    text(img, 33 + j * 10 + bold, 21, letter)
+        for j, letter in enumerate("SOCIETY"):
+            for bold in (0, 1):
+                text(img, 13 + j * 10 + bold, 31, letter)
+        # shutters, the door stands ajar with light behind it
+        for y in range(38, 54, 2):
+            d.line((6, y, 34, y), fill=255)
+            d.line((58, y, 86, y), fill=255)
+        d.rectangle((38, 37, 54, 54), fill=0, outline=255)
+        d.polygon([(41, 39), (50, 41), (50, 54), (41, 54)], fill=255)
+        # boardwalk
+        d.rectangle((0, 55, W, H), fill=0)
+        d.line((0, 55, W, 55), fill=255)
+        for x in range(-40, W + 40, 10):
+            d.line((x, 55, 64 + (x - 64) * 2, 64), fill=255)
+        # someone in a hood walks up to the door
+        walk = min(n, 16)
+        hx = 118 - walk * 4
+        step_ = n % 2 if n < 16 else 0
+        d.ellipse((hx - 4, 38, hx + 4, 47), fill=0, outline=255)
+        d.rounded_rectangle((hx - 5, 45, hx + 5, 56), 2, fill=0, outline=255)
+        d.rectangle((hx - 1, 47, hx + 4, 53), fill=0, outline=255)  # backpack
+        d.line((hx - 2, 56, hx - 2 - 2 * step_, 61), fill=255)
+        d.line((hx + 2, 56, hx + 2 + 2 * step_, 61), fill=255)
         frames.append(img)
     return frames, 5
 
 
 def anim_subway():
-    """Alone in a carriage; tunnel lights run past the windows."""
+    """The night train. When the light goes, the man beside him is gone."""
     frames = []
-    count = 16
+    count = 24
     X, Y = grid()
     for n in range(count):
         phase = n / count * 2 * math.pi
-        pulse = max(0.0, math.cos(phase)) ** 3
-        light = np.full_like(X, 0.05 + 0.07 * pulse)
+        dark = n in (10, 11, 12) or n in (21, 22)
+        there = n < 11 or n >= 22
+        light = np.full_like(X, 0.03 if dark else 0.16)
         for wx in (4, 46, 88):
-            frame = (X > wx - 2) & (X < wx + 38) & (Y > 6) & (Y < 35)
-            inside = (X > wx) & (X < wx + 36) & (Y > 8) & (Y < 33)
-            lamp = ((X + n * 128 / count) % 64) / 64
-            streak = np.exp(-(((lamp - 0.5) / 0.07) ** 2) - ((Y - 14) / 2.0) ** 2)
-            tail = np.where(lamp > 0.5, np.exp(-(lamp - 0.5) * 9), 0) * np.exp(-(((Y - 14) / 1.1) ** 2))
-            cables = 0.35 * (np.abs(Y - 24 - 2 * np.sin(X * 0.05 + phase)) < 0.5)
-            light = np.where(frame, 0.45 + 0.4 * pulse, light)
-            light = np.where(inside, np.maximum(streak, tail * 0.8) + cables, light)
-        light = np.where((Y > 2) & (Y < 3.2), 0.9, light)  # handrail
-        swing = 1.6 * math.sin(phase)
-        for hx in (24, 108):
-            strap = np.abs(X - hx - swing * (Y - 3) / 8) < 0.5
-            ring = np.abs(np.hypot(X - hx - swing, Y - 11) - 2.3) < 0.55
-            light = np.where((strap & (Y > 3) & (Y < 9)) | ring, 1.0, light)
-        light = np.where(Y > 46, 0.10, light)  # seat
-        light = np.where((Y > 45) & (Y < 46.2), 0.85, light)
-        figure, mask = night((W, H), 64, 12, 0.9, 0.5 + 0.8 * pulse, 0.8 * math.sin(2 * phase), math.sin(phase), "flat")
-        halo = mask.copy()
-        for shift, axis in ((3, 1), (-3, 1), (-3, 0)):
-            halo |= np.roll(mask, shift, axis)
-        base = np.where(halo, 0, np.array(dither(light)))
-        frames.append(Image.fromarray(np.where(mask, figure, base).astype(np.uint8)))
-    return frames, 8
-
-
-def anim_servers():
-    """A corridor of racks with someone standing at the end of it."""
-    rng = random.Random(11)
-    leds = [[(rng.randrange(8), rng.randint(2, 6)) for _ in range(8)] for _ in range(24)]
-    frames = []
-    for n in range(12):
-        img = Image.new("L", (W, H), 0)
-        d = ImageDraw.Draw(img)
-        for side in (-1, 1):
-            for k in range(4):
-                near, far = 64 * 0.62**k, 64 * 0.62 ** (k + 1)
-                x0, x1 = 64 + side * near, 64 + side * (far + 1.5)
-                y0, y1 = 32 - near * 0.62, 32 + near * 0.62
-                z0, z1 = 32 - far * 0.62, 32 + far * 0.62
-                d.polygon([(x0, y0), (x1, z0), (x1, z1), (x0, y1)], outline=255)
-                if k == 3:
-                    continue
-                rows = 9 - 2 * k
-                for r in range(1, rows):
-                    a, b = y0 + (y1 - y0) * r / rows, z0 + (z1 - z0) * r / rows
-                    if r % 2 == 0:
-                        d.line((x0, a, x1, b), fill=255)
-                        continue
-                    for j, (phase, period) in enumerate(leds[(k * 8 + r + (12 if side > 0 else 0)) % 24]):
-                        t = (j + 1) / 9
-                        px, py = x0 + (x1 - x0) * t, a + (b - a) * t
-                        if (n + phase) % period < period // 2 + 1 and j % (k + 1) == 0:
-                            big = 1 if k == 0 else 0
-                            d.rectangle((px, py, px + big, py + big), fill=255)
-        figure, mask = night((W, H), 64, 17, 0.6, 0.6, mood="flat" if n == 8 else "plain", face=False)
-        mask &= np.mgrid[0:H, 0:W][0] < 53
-        around = mask.copy()
-        for shift, axis in ((2, 1), (-2, 1), (-2, 0), (2, 0)):
-            around |= np.roll(mask, shift, axis)
-        base = np.where(around, 0, np.array(img))
-        frames.append(Image.fromarray(np.where(mask, figure, base).astype(np.uint8)))
-    return frames, 4
+            frame = (X > wx - 2) & (X < wx + 38) & (Y > 4) & (Y < 30)
+            inside = (X > wx) & (X < wx + 36) & (Y > 6) & (Y < 28)
+            lamp = ((X + n * 256 / count) % 64) / 64
+            streak = np.exp(-(((lamp - 0.5) / 0.07) ** 2) - ((Y - 12) / 2.0) ** 2)
+            tail = np.where(lamp > 0.5, np.exp(-(lamp - 0.5) * 9), 0) * np.exp(-(((Y - 12) / 1.1) ** 2))
+            light = np.where(frame, 0.2 if dark else 0.75, light)
+            light = np.where(inside, np.maximum(streak, tail * 0.8), light)
+        light = np.where((Y > 1) & (Y < 2.2), 0.9, light)
+        base = dither(light)
+        glow = 0.4 if dark else 1.0
+        if there:
+            base = put(base, *robot((W, H), 92, 14, 0.98, glow))
+        base = put(base, *elliot((W, H), 40, 10 + round(0.6 * math.sin(phase * 3)), 1.0, look=1 if 3 < n < 10 or 13 < n < 18 else 0,
+                                 blink=n in (2, 19), light=glow, flat=not dark))
+        frames.append(base)
+    return frames, 6
 
 
 def anim_signal():
     """Words that break through the noise."""
     rng = random.Random(5)
     frames = []
-    for top, bottom in (("TRUST", "NO SIGNAL"), ("YOU ARE", "ROOT NOW"), ("WHO IS", "LISTENING")):
+    for top, bottom in (("HELLO,", "FRIEND"), ("WE ARE", "FSOCIETY"), ("ARE YOU", "A 1 OR A 0")):
         for n in range(8):
             noise = np.random.default_rng(n * 31 + len(top)).random((H, W))
             density = [0.5, 0.28, 0.06, 0.015, 0.01, 0.015, 0.1, 0.35][n]
@@ -246,11 +248,11 @@ def anim_signal():
 
 
 ANIMS = {
-    "ROBOT_HOODIE": (anim_hoodie, 5),
+    "ROBOT_MASK": (anim_mask, 5),
+    "ROBOT_ELLIOT": (anim_elliot, 5),
     "ROBOT_TERMINAL": (anim_terminal, 4),
-    "ROBOT_PIER": (anim_pier, 4),
+    "ROBOT_ARCADE": (anim_arcade, 4),
     "ROBOT_SUBWAY": (anim_subway, 4),
-    "ROBOT_SERVERS": (anim_servers, 3),
     "ROBOT_SIGNAL": (anim_signal, 3),
 }
 
@@ -278,7 +280,7 @@ def gadget(d, x, y, w=24, h=14):
 def icons():
     out = {}
 
-    img = badge((80, 58), 36, 4, 1.0, "happy")
+    img = mask_badge((80, 58), 32, 1, 0.9)
     d = ImageDraw.Draw(img)
     d.ellipse((58, 2, 76, 20), fill=255, outline=0)
     d.line([(62, 11), (66, 15), (72, 7)], fill=0, width=2)
@@ -309,7 +311,7 @@ def icons():
     d.line((71, 48, 80, 48), fill=0)
     out["Dolphin/DolphinSaved_92x58"] = img
 
-    img = badge((91, 55), 42, 3, 0.98, "happy")
+    img = mask_badge((91, 55), 42, 1, 0.86)
     d = ImageDraw.Draw(img)
     for x, y, r in ((12, 12, 4), (72, 10, 5), (80, 28, 3), (8, 30, 3)):
         d.line((x - r, y, x + r, y), fill=0)
@@ -341,7 +343,7 @@ def icons():
 
     # lock screen: the clock is drawn over it, so the left half stays clear
     img = Image.new("L", (W, H), 255)
-    img.paste(badge((W, H), 102, 16, 1.0).crop((66, 0, W, H)), (66, 0))
+    img.paste(mask_badge((W, H), 102, 8, 0.9).crop((66, 0, W, H)), (66, 0))
     out["Interface/Lockscreen"] = img
 
     img = badge((51, 64), 24, 6, 0.8)
@@ -352,9 +354,8 @@ def icons():
 
     for name, mood in (("happy", "happy"), ("okay", "flat"), ("bad", "bad")):
         img = badge((46, 49), 23, 4, 0.94, mood)
-        mask = Figure(23, 4, 0.94, 46, 49).mask
         hatch = np.mgrid[0:49, 0:46].sum(0) % 4 == 0
-        free = np.array(Image.fromarray((mask * 255).astype(np.uint8)).resize((46, 49), Image.BOX)) <= 10
+        free = ~grown(elliot((46, 49), 23, 4, 0.94, mood, flat=True)[1])
         img = Image.fromarray(np.where(free & hatch, 0, np.array(img)).astype(np.uint8))
         ImageDraw.Draw(img).rounded_rectangle((0, 0, 45, 48), 3, outline=0)
         out[f"Passport/passport_{name}_46x49"] = img
@@ -389,7 +390,7 @@ def icons():
     waves(d, 90, 14, (6, 11, 16), -1)
     out["SubGhz/Fishing_123x52"] = img
 
-    img = badge((92, 55), 44, 2, 0.98, "happy")
+    img = mask_badge((92, 55), 48, 1, 0.86)
     d = ImageDraw.Draw(img)
     d.ellipse((3, 18, 17, 32), outline=0, width=2)
     d.ellipse((8, 23, 12, 27), fill=0)
@@ -455,6 +456,12 @@ def narrow(font, changes):
     return bytes(font)
 
 
+def bits(img):
+    """Picture data as the firmware expects it: a 0 for "not compressed", then rows."""
+    drawn = np.array(img.convert("1", dither=0)) == 0
+    return b"\0" + np.packbits(drawn, axis=1, bitorder="little").tobytes()
+
+
 # ------------------------------------------------------------------------ main
 
 
@@ -485,7 +492,7 @@ def main():
         folder = pack / "Anims" / name
         folder.mkdir(parents=True)
         for i, key in enumerate(unique):
-            Image.frombytes("L", (W, H), key).convert("1", dither=0).save(folder / f"frame_{i}.png")
+            (folder / f"frame_{i}.bm").write_bytes(bits(Image.frombytes("L", (W, H), key)))
         (folder / "meta.txt").write_text(
             "Filetype: Flipper Animation\nVersion: 1\n\n"
             f"Width: {W}\nHeight: {H}\nPassive frames: {len(order)}\nActive frames: 0\n"
@@ -500,11 +507,11 @@ def main():
 
     drawn = icons()
     for name, img in drawn.items():
-        path = pack / "Icons" / f"{name}.png"
+        path = pack / "Icons" / f"{name}.bmx"
         path.parent.mkdir(parents=True, exist_ok=True)
         size = re.search(r"_(\d+)x(\d+)$", name)
         assert img.size == (tuple(map(int, size.groups())) if size else (W, H)), (name, img.size)
-        img.convert("1", dither=0).save(path)
+        path.write_bytes(struct.pack("<ii", *img.size) + bits(img))
 
     (pack / "Fonts").mkdir()
     (pack / "Fonts" / "Primary.u8f").write_bytes(

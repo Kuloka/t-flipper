@@ -1,19 +1,56 @@
 <p align="center">
-  <img src="site/public/logo.svg" width="72" alt="">
+  <a href="https://kuloka.github.io/t-flipper/"><img src="docs/media/device.webp" width="100%" alt="The T-Embed CC1101 runs T-FLIPPER in front of a wall of dots, then comes apart: wheel, NFC antenna, Sub-GHz module"></a>
 </p>
 
 <h1 align="center">T-FLIPPER</h1>
 
 <p align="center">
-  Flipper OS for two ESP32 boards: LilyGO T-Embed CC1101 and T-Display S3.<br>
-  <a href="https://kuloka.github.io/t-flipper/"><b>Install it from the browser</b></a>
+  Flipper OS for the LilyGO T-Embed CC1101, the T-Display S3 and any ESP32-S3 with a screen of your own.
 </p>
 
 <p align="center">
-  <img src="docs/media/device.gif" width="720" alt="The T-Embed CC1101 comes apart: wheel, NFC antenna, Sub-GHz module">
+  <a href="https://kuloka.github.io/t-flipper/"><img src="https://img.shields.io/badge/Install_from_the_browser-ff8200?style=for-the-badge" alt="Install from the browser"></a>
+  <img src="https://img.shields.io/badge/version-2.4.0--own.9-0a0a0a?style=for-the-badge" alt="Version 2.4.0-own.9">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-0a0a0a?style=for-the-badge" alt="GPLv3"></a>
 </p>
 
-A build of [Momentum for T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed) with fixes, a second board, its own boot screen and a theme. Sub-GHz, NFC, infrared, BadUSB, U2F, Wi-Fi and Bluetooth apps run on hardware that costs a fraction of a Flipper Zero.
+A build of [Momentum for T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed) with fixes, a second board, its own boot screen and themes. Sub-GHz, NFC, infrared, BadUSB, U2F, Wi-Fi and Bluetooth apps run on hardware that costs a fraction of a Flipper Zero.
+
+<table>
+  <tr>
+    <td width="36%" rowspan="2" valign="top">
+      <img src="docs/media/phone.gif" width="100%" alt="The screen and the buttons of the device in the browser of a phone">
+      <br><b>Phone Screen</b><br>
+      Scan a QR code and use the device from your phone.
+    </td>
+    <td width="32%" valign="top">
+      <img src="docs/media/pc-deck.gif" width="100%" alt="Track and load of CPU, GPU and memory on the display">
+      <br><b>PC Deck</b><br>
+      The wheel is the volume of your computer.
+    </td>
+    <td width="32%" valign="top">
+      <img src="docs/media/pet.gif" width="100%" alt="New achievement: Night owl. Then the pages of the passport">
+      <br><b>A pet with a memory</b><br>
+      Days in a row and 16 achievements.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/media/clock.gif" width="100%" alt="Large clock with the date">
+      <br><b>Clock on the charger</b><br>
+      After a minute without a key.
+    </td>
+    <td valign="top">
+      <b>Also</b><br>
+      Menus that glide with the wheel<br>
+      A ring that shows the signal<br>
+      Updates over Wi-Fi<br>
+      Any GIF as a theme
+    </td>
+  </tr>
+</table>
+
+<img src="docs/media/themes.gif" width="100%" alt="Mr. Robot, the capybara of Momentum and the spiked mask of Watch Dogs">
 
 ## Install
 
@@ -24,29 +61,48 @@ You need Chrome or Edge on a computer and a USB data cable.
 3. Open qFlipper. The device shows up by itself.
 
 > [!NOTE]
-> Version 2.4.0-own.7 builds for both boards, but the T-Display S3 version and the automatic qFlipper mode have not been confirmed on real devices yet. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues). Older versions are under Options on the site.
+> Version 2.4.0-own.9 is new and not tested on real hardware yet, home-made boards and the touch version of the T-Display S3 least of all. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
 
-Update from the site too. Settings > Update Firmware on the device looks for releases of the original projects, not of this one.
+The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. The T-Display S3 has no room for a second firmware and updates from the site.
 
 ## What this build adds
 
-- **T-Display S3.** Two buttons give all the keys of a Flipper, and 11.4 MB of the flash stand in for the SD card.
+- **Any screen.** One firmware for ST7789, ILI9341, ST7796 and ST7735 panels from 160x128 to 480x320. The site writes the size and the pins next to the firmware, which reads them when it starts.
+- **T-Display S3.** Two buttons give all the keys of a Flipper, and 11.4 MB of the flash stand in for the SD card. The touch version is found by itself.
+- **Crash log.** After a crash the device says so and writes the task and the call chain to `crash_log.txt`. [`tools/decode_crash.ps1`](tools/decode_crash.ps1) turns them into source lines.
 - **qFlipper without a button.** The device is visible a few seconds after you plug it in. BadUSB and U2F borrow the port and give it back. A PIN keeps it closed.
 - **Fixes.** Freezes, NFC recovery, the clock, asset pack loops, shutdown, the FindMy crash.
 - **Radios.** Wi-Fi and Bluetooth switch automatically, because both do not fit in memory.
 - **Infrared pins** can be chosen in the settings.
-- **Boot screen** in full colour, with a dolphin.
+- **Boot screen** in full colour: the dolphin, Mr. Robot or your own picture, in Settings > Desktop. On the T-Embed the bootloader draws the logo itself, so it is there as soon as the power is on.
+- **Live ring.** The LEDs of the T-Embed show the strength of a signal, a running light while NFC works, the charge, green and red for results.
+- **PC Deck.** The wheel is the volume of your computer, OK pauses. With [`t-flipper-pc`](site/public/t-flipper-pc.cmd) running on Windows the screen shows the track and the load of CPU, GPU and memory.
+- **Phone Screen.** Scan a QR code and use the device from a browser in the same Wi-Fi: its screen and its buttons. A new code every time, and the connection is not encrypted, so only in networks you trust.
+- **Clock on the charger**, over the whole screen after a minute without a key.
+- **A pet with a memory.** Days in a row, what it likes and 16 achievements, in the Passport.
+- **Menus that glide** with the wheel.
+- **Apps and themes over USB.** The site puts them on the card without taking it out, and turns any GIF into a theme.
 
 ## Boards
 
-| | T-Embed CC1101 | T-Display S3 |
-| --- | --- | --- |
-| Input | Wheel and side key | Two buttons |
-| Sub-GHz | CC1101 | With your own CC1101 |
-| NFC | PN532 | With your own PN532 |
-| Infrared | Yes | With your own LED |
-| Files | microSD | 11.4 MB of the flash |
-| Left out | | Doom, Wolf3D, sound, updates over Wi-Fi |
+| | T-Embed CC1101 | T-Display S3 | Other ESP32-S3 |
+| --- | --- | --- | --- |
+| Input | Wheel and side key | Two buttons, touch | Two or six buttons |
+| Screen | 320x170 | 320x170 | Yours, over SPI |
+| Sub-GHz | CC1101 | With your own CC1101 | The same, if its pins are free |
+| NFC | PN532 | With your own PN532 | With your own PN532 |
+| Infrared | Yes | With your own LED | With your own LED |
+| Files | microSD | 11.4 MB of the flash | 11.4 MB of the flash |
+| Left out | | Doom, Wolf3D, sound, updates over Wi-Fi | The same |
+
+The third column needs 16 MB of flash and 8 MB of octal PSRAM (N16R8).
+
+### Two buttons
+
+| | BOOT | KEY | Both |
+| --- | --- | --- | --- |
+| Click | Up | Down | Switch to left, right and back |
+| Hold | Back | OK | Long OK |
 
 The code of the original project for other boards is still here, but this build is not made for them.
 

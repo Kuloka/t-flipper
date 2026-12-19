@@ -19,6 +19,9 @@ extern "C" {
 #define __FURI_CHECK_MESSAGE_FLAG  (0x02)
 
 /** Crash system */
+/** What the last furi_check() or furi_crash() said. In internal memory. */
+extern char furi_crash_message[48];
+
 FURI_NORETURN void __furi_crash_implementation(const char* message);
 
 /** Halt system */

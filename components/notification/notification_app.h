@@ -37,7 +37,8 @@ typedef enum {
     LedEffectCylon     = 6,  /* back-and-forth sweep with adjacent fade */
     LedEffectSparkle   = 7,  /* random pixels twinkle on dark base */
     LedEffectWipe      = 8,  /* color paints across the ring then clears */
-    LedEffectCount     = 9,
+    LedEffectLive      = 9,  /* shows what the device does, else the plain color */
+    LedEffectCount     = 10,
 } LedEffect;
 
 typedef struct {

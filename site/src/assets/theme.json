@@ -1,28 +1,28 @@
 [
   {
-    "name": "Hoodie",
-    "frames": 16,
+    "name": "Mask",
+    "frames": 24,
+    "rate": 6
+  },
+  {
+    "name": "Elliot",
+    "frames": 24,
     "rate": 6
   },
   {
     "name": "Terminal",
-    "frames": 33,
+    "frames": 39,
     "rate": 6
   },
   {
-    "name": "Pier",
-    "frames": 12,
+    "name": "Arcade",
+    "frames": 24,
     "rate": 5
   },
   {
     "name": "Subway",
-    "frames": 16,
-    "rate": 8
-  },
-  {
-    "name": "Servers",
-    "frames": 12,
-    "rate": 4
+    "frames": 24,
+    "rate": 6
   },
   {
     "name": "Signal",

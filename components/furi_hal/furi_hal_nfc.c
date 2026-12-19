@@ -16,6 +16,7 @@
  * On boards without NFC (BOARD_HAS_NFC == 0), all functions return errors.
  */
 
+#include "furi_hal_light.h"
 #include "furi_hal_nfc.h"
 #include <furi.h>
 #include <board.h>
@@ -403,6 +404,7 @@ static FuriHalNfcError pn532_send_command(
     size_t* response_len,
     uint32_t timeout_ms) {
 
+    furi_hal_light_hint(FuriHalLightHintSearch, 0);
     FuriHalNfcError err = pn532_write_command(cmd, cmd_len, timeout_ms);
     if(err != FuriHalNfcErrorNone) return err;
 
@@ -776,10 +778,12 @@ static FuriHalNfcError pn532_send_command_blocking(
 
     *aborted = false;
 
+    furi_hal_light_hint(FuriHalLightHintSearch, 0);
     FuriHalNfcError err = pn532_write_command(cmd, cmd_len, PN532_LISTENER_POLL_MS);
     if(err != FuriHalNfcErrorNone) return err;
 
     while(!pn532_wait_ready(PN532_LISTENER_POLL_MS)) {
+        furi_hal_light_hint(FuriHalLightHintSearch, 0);
         if(nfc_listener_abort_requested()) {
             /* Or the chip stays parked in target mode for whoever opens NFC
              * next. */
