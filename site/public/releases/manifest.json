@@ -4,6 +4,169 @@
   "updated": "2026-12-20",
   "releases": [
     {
+      "version": "2.4.0-own.11",
+      "board": "m5stick-s3",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Power Off is safer: if a crash or weak power gets in the way, the device still goes off instead of starting again, and says so in crash_log.txt"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "M5Stack StickS3 (ESP32-S3-PICO-1, 8MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.11/m5stick-s3/bootloader.bin",
+          "sha256": "8c7c108f3abbec83bc5a6eebe090d21d3adccc1e6b6413f966138d49578c7b6c",
+          "size": 18800,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.11/m5stick-s3/partition-table.bin",
+          "sha256": "0be76abae453a3aab428b90b0cb31a672d93c75d7408ecc4c095bb78c1686449",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.11/m5stick-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.11/m5stick-s3/furi_esp32.bin",
+          "sha256": "987f2d075f7775ad35992f8f782ca82a6f6840ea29fe4273a0a9227a0586f95f",
+          "size": 3809760,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x420000",
+          "url": "v2.4.0-own.11/m5stick-s3/storage.bin",
+          "sha256": "5670adb19f40e13f1e27bd5b7d817c50d4e8aa76d3b9b639ffcb9d7736810e25",
+          "size": 4063232,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.11",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Power Off is safer: if a crash or weak power gets in the way, the device still goes off instead of starting again, and says so in crash_log.txt"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "sdcardSize": 13527167,
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.11/t-embed-cc1101/bootloader.bin",
+          "sha256": "06f83e6f9f361323d51a890a3430abb5c94c15030ea246adb062ff93faa1c517",
+          "size": 21648,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.11/t-embed-cc1101/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.11/t-embed-cc1101/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.11/t-embed-cc1101/furi_esp32.bin",
+          "sha256": "41a12641aa1d69ede11a4dcc2e00926417e87f2746c81e5b55a572d930a23353",
+          "size": 3899888,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.11",
+      "board": "t-display-s3",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Power Off turns the board off: it no longer starts again by itself",
+        "Press KEY to turn it on. BOOT does not any more, the chip reads that button when it starts",
+        "If a crash or weak power gets in the way, the board still goes off and says so in crash_log.txt"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Display S3 (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.11/t-display-s3/bootloader.bin",
+          "sha256": "8c51fa0edf469bbda2f107e92221be3a623e9a5fd48d5aba5f978ab2200ce4c2",
+          "size": 18800,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.11/t-display-s3/partition-table.bin",
+          "sha256": "eb62a4821449b20cc147cc78f7f83c86f392273df2470465d292378b39635b3a",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.11/t-display-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.11/t-display-s3/furi_esp32.bin",
+          "sha256": "5e15a05ebd19cc86ccd98534548a9abf9bbba8da53bb4ba389a10cd06ab82717",
+          "size": 3835696,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x520000",
+          "url": "v2.4.0-own.11/t-display-s3/storage.bin",
+          "sha256": "97dedcff16d60b122cebca12595b5bde3a3adafa6ac135eee7a1a8d102afacf5",
+          "size": 11403264,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
+    {
       "version": "2.4.0-own.10",
       "board": "t-embed-cc1101",
       "channel": "stable",

@@ -24,6 +24,8 @@
 /* ---- Buttons ---- */
 #define BOARD_PIN_BUTTON_BOOT   0       /* BOOT, active low */
 #define BOARD_PIN_BUTTON_KEY    14      /* active low */
+/* Turns the board on again. Not BOOT: the chip reads that pin when it starts. */
+#define BOARD_PIN_WAKE          BOARD_PIN_BUTTON_KEY
 
 /* ---- Battery: GPIO4 behind a 1:2 divider, only valid without USB ---- */
 #define BOARD_PIN_BATTERY_ADC   4

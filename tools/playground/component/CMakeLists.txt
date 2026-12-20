@@ -11,6 +11,7 @@ foreach(name
     esp_wifi_init nimble_port_init furi_background
     spi_device_polling_transmit tinyusb_driver_install
     esp_lcd_new_panel_io_spi i2c_master_write_to_device i2c_master_write_read_device
-    rmt_transmit rmt_tx_wait_all_done rmt_tx_register_event_callbacks rmt_disable)
+    rmt_transmit rmt_tx_wait_all_done rmt_tx_register_event_callbacks rmt_disable
+    gpio_get_level esp_deep_sleep_start)
     target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${name}")
 endforeach()

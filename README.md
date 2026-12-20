@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://kuloka.github.io/t-flipper/"><img src="https://img.shields.io/badge/Install_from_the_browser-ff8200?style=for-the-badge" alt="Install from the browser"></a>
-  <img src="https://img.shields.io/badge/version-2.4.0--own.10-0a0a0a?style=for-the-badge" alt="Version 2.4.0-own.10">
+  <img src="https://img.shields.io/badge/version-2.4.0--own.11-0a0a0a?style=for-the-badge" alt="Version 2.4.0-own.11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-0a0a0a?style=for-the-badge" alt="GPLv3"></a>
 </p>
 
@@ -61,7 +61,7 @@ You need Chrome or Edge on a computer and a USB data cable.
 3. Open qFlipper. The device shows up by itself.
 
 > [!NOTE]
-> Version 2.4.0-own.10 is new and not tested on real hardware yet, the StickS3, home-made boards and the touch version of the T-Display S3 least of all. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
+> Version 2.4.0-own.11 is new and not tested on real hardware yet, the StickS3, home-made boards and the touch version of the T-Display S3 least of all. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
 
 The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. The T-Display S3 and the StickS3 have no room for a second firmware and update from the site.
 
@@ -109,6 +109,8 @@ On the StickS3 the side button is BOOT and the big one on the front is KEY.
 | --- | --- | --- | --- |
 | Click | Up | Down | Switch to left, right and back |
 | Hold | Back | OK | Long OK |
+
+After Power Off the T-Display S3 turns on with KEY.
 
 BOOT is also the pin the chip reads when it resets. If the power dips or the chip resets while you hold it, the board can end up in download mode with a dark screen. Nothing is broken: let go of the button and press reset, or unplug the board and plug it in again.
 

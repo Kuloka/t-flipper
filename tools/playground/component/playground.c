@@ -7,6 +7,7 @@
  *   k<key><type>  key u d l r o b, type s (short) or l (long)
  *   a<app id>     start an app, or the .fap at that path
  *   s             print the state
+ *   p             power off; pc: and crash at the last step of it
  */
 
 #include <furi.h>
@@ -14,6 +15,7 @@
 #include <gui/gui.h>
 #include <input.h>
 #include <loader.h>
+#include <power/power_service/power.h>
 
 #include <esp_heap_caps.h>
 #include <esp_lcd_io_i80.h>
@@ -28,6 +30,25 @@
 #include <esp_timer.h>
 #include <hal/uart_ll.h>
 #include <esp_rom_sys.h>
+
+/* ---- the emulated pins read low: without this both buttons look held ---- */
+
+int __real_gpio_get_level(gpio_num_t pin);
+
+int __wrap_gpio_get_level(gpio_num_t pin) {
+    if(pin == BOARD_PIN_BUTTON_BOOT || pin == BOARD_PIN_BUTTON_KEY) return 1;
+    return __real_gpio_get_level(pin);
+}
+
+static bool crash_on_sleep;
+
+void __real_esp_deep_sleep_start(void);
+
+void __wrap_esp_deep_sleep_start(void) {
+    esp_rom_printf("\n@sleep\n");
+    if(crash_on_sleep) abort();
+    __real_esp_deep_sleep_start();
+}
 
 /* ---- ADC: the self calibration waits for a flag that never comes ---- */
 
@@ -318,14 +339,6 @@ static int32_t playground_thread(void* context) {
     FuriPubSub* input = furi_record_open(RECORD_INPUT_EVENTS);
     Loader* loader = furi_record_open(RECORD_LOADER);
     furi_record_open(RECORD_GUI);
-    /* The emulated pins read low: both buttons of the board look held since power
-     * on, which makes an Ok that never ends and swallows the first key. */
-    const InputEvent release = {
-        .sequence_source = INPUT_SEQUENCE_SOURCE_HARDWARE,
-        .key = InputKeyOk,
-        .type = InputTypeRelease,
-    };
-    furi_pubsub_publish(input, (void*)&release);
     esp_rom_printf("\n@ready\n");
 
     char line[160];
@@ -348,6 +361,9 @@ static int32_t playground_thread(void* context) {
                 esp_rom_printf("\n@start %d\n", status);
             } else if(line[0] == 's') {
                 print_state(loader);
+            } else if(line[0] == 'p') {
+                crash_on_sleep = line[1] == 'c';
+                power_off(furi_record_open(RECORD_POWER));
             }
         }
         furi_delay_ms(5);

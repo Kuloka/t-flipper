@@ -122,6 +122,8 @@ static void furi_log_esp_callback(const uint8_t* data, size_t size, void* contex
 }
 
 void app_main(void) {
+    furi_hal_power_resume_off();
+
     ESP_LOGI(TAG, "Starting Furi Core on ESP32...");
 
     // ESP-IDF: Scheduler is already running!

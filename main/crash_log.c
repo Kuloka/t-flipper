@@ -11,6 +11,7 @@
 #include "crash_log.h"
 
 #include <furi.h>
+#include <furi_hal_power.h>
 #include <dialogs/dialogs.h>
 #include <storage/storage.h>
 #include <toolbox/fw_version.h>
@@ -105,16 +106,21 @@ static int32_t crash_log_notice(void* context) {
 }
 
 void crash_log_save(void) {
-    const esp_reset_reason_t reset = esp_reset_reason();
+    esp_reset_reason_t reset;
+    const uint32_t off_tries = furi_hal_power_get_off_trouble(&reset);
+    if(reset == ESP_RST_UNKNOWN) reset = esp_reset_reason();
     const bool crashed = reset == ESP_RST_PANIC || reset == ESP_RST_INT_WDT ||
                          reset == ESP_RST_TASK_WDT || reset == ESP_RST_WDT ||
                          reset == ESP_RST_BROWNOUT;
     const bool known = record.magic == CRASH_MAGIC && record.depth <= CRASH_DEPTH;
     record.magic = 0;
-    if(!crashed) return;
+    if(!crashed && !off_tries) return;
 
     FuriString* line = furi_string_alloc();
-    if(reset == ESP_RST_BROWNOUT) {
+    if(!crashed) {
+        furi_string_printf(
+            line, "%s: woke %lu times right after power off\n", FURI_ESP32_VERSION, off_tries);
+    } else if(reset == ESP_RST_BROWNOUT) {
         furi_string_printf(line, "%s: brownout, the supply voltage dropped\n", FURI_ESP32_VERSION);
     } else if(!known) {
         furi_string_printf(line, "%s: watchdog reset %d\n", FURI_ESP32_VERSION, (int)reset);
@@ -137,6 +143,7 @@ void crash_log_save(void) {
         }
         furi_string_cat(line, "\n");
     }
+    if(crashed && off_tries) furi_string_cat(line, "  during power off\n");
     FURI_LOG_E("CrashLog", "%s", furi_string_get_cstr(line));
 
     Storage* storage = furi_record_open(RECORD_STORAGE);
@@ -152,6 +159,10 @@ void crash_log_save(void) {
     storage_file_free(file);
     furi_record_close(RECORD_STORAGE);
 
+    if(!crashed) {
+        furi_string_free(line);
+        return;
+    }
     if(reset == ESP_RST_BROWNOUT) {
         furi_string_set(line, "Not enough power.\nTry another cable or port");
     } else {

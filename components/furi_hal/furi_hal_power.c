@@ -23,6 +23,8 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <driver/gpio.h>
+#include <driver/rtc_io.h>
+#include <soc/rtc.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -510,23 +512,123 @@ bool furi_hal_power_is_charging_done(void) {
     return furi_hal_power_is_charging() && (furi_hal_power_get_pct() >= 100);
 }
 
+/* ---- power off ----
+ *
+ * Off is deep sleep until a button is pressed. What goes wrong on the way down
+ * (a crash, a brownout, a wake nobody asked for) used to look like a restart.
+ * The order to be off is kept in RTC memory, so the next boot carries it out
+ * before anything else is running. */
+
+#ifndef BOARD_PIN_WAKE
+#define BOARD_PIN_WAKE BOARD_PIN_BUTTON_BOOT
+#endif
+
+#define POWER_OFF_MAGIC      0x4F464621UL /* "OFF!" */
+#define POWER_OFF_TRIES      4U
+/* From falling asleep to the check in the next boot. Faster than this is not a person. */
+#define POWER_OFF_FALSE_WAKE_US (1200ULL * 1000ULL)
+
+RTC_NOINIT_ATTR static uint32_t power_off_magic;
+RTC_NOINIT_ATTR static uint32_t power_off_tries;
+RTC_NOINIT_ATTR static uint32_t power_off_reset;
+RTC_NOINIT_ATTR static uint64_t power_off_at_us;
+
+static uint32_t power_off_last_tries;
+static esp_reset_reason_t power_off_last_reset;
+
+static bool power_reset_is_failure(esp_reset_reason_t reason) {
+    return reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT ||
+           reason == ESP_RST_WDT || reason == ESP_RST_BROWNOUT;
+}
+
+/* The button that turns the device on again, -1: only the reset button does. */
+static int power_wake_pin(uint32_t tries) {
+    if(furi_hal_screen_is_custom()) return BOARD_PIN_BUTTON_BOOT;
+#if BOARD_PIN_WAKE != BOARD_PIN_BUTTON_BOOT
+    if(tries < 2) return BOARD_PIN_WAKE;
+    if(tries >= POWER_OFF_TRIES) return -1;
+#else
+    (void)tries;
+#endif
+    return BOARD_PIN_BUTTON_BOOT;
+}
+
+static void power_deep_sleep(uint32_t tries) {
+    const int pin = power_wake_pin(tries);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+    if(pin >= 0) {
+#if SOC_PM_SUPPORT_EXT0_WAKEUP
+        /* The pull-up of the digital side is gone in deep sleep. */
+        rtc_gpio_pulldown_dis((gpio_num_t)pin);
+        rtc_gpio_pullup_en((gpio_num_t)pin);
+        esp_sleep_enable_ext0_wakeup((gpio_num_t)pin, 0);
+#else
+        esp_deep_sleep_enable_gpio_wakeup(BIT(pin), ESP_GPIO_WAKEUP_GPIO_LOW);
+#endif
+    }
+    /* Clear the deep-sleep GPIO auto-hold bit. It lives in the RTC domain and
+     * survives resets. While it is set, esp_deep_sleep_start() asserts that the
+     * stack of its caller is in internal RAM, which the one of the power service
+     * need not be. For the same reason nothing here calls gpio_hold_en(). */
+    gpio_deep_sleep_hold_dis();
+    power_off_at_us = esp_rtc_get_time_us();
+    power_off_magic = POWER_OFF_MAGIC;
+    esp_deep_sleep_start();
+}
+
+void furi_hal_power_resume_off(void) {
+    const bool ordered = power_off_magic == POWER_OFF_MAGIC && power_off_tries <= POWER_OFF_TRIES;
+    const esp_reset_reason_t reason = esp_reset_reason();
+    power_off_magic = 0;
+    if(!ordered) return;
+
+    const bool failed = power_reset_is_failure(reason);
+    const uint64_t slept_us = esp_rtc_get_time_us() - power_off_at_us;
+    const bool false_wake = reason == ESP_RST_DEEPSLEEP && slept_us < POWER_OFF_FALSE_WAKE_US;
+    if(failed) power_off_reset = reason;
+
+    if((failed || false_wake) && power_off_tries < POWER_OFF_TRIES) {
+        power_off_tries++;
+#ifdef BOARD_PIN_PWR_EN
+        if(!furi_hal_screen_uses_pin(BOARD_PIN_PWR_EN)) {
+            gpio_reset_pin((gpio_num_t)BOARD_PIN_PWR_EN);
+            gpio_set_direction((gpio_num_t)BOARD_PIN_PWR_EN, GPIO_MODE_OUTPUT);
+            gpio_set_level((gpio_num_t)BOARD_PIN_PWR_EN, 0);
+        }
+#endif
+        power_deep_sleep(power_off_tries);
+    }
+    power_off_last_tries = power_off_tries;
+    power_off_last_reset = power_off_reset;
+
+    /* The wake pin belongs to the RTC side now: hand it back to the buttons. */
+    rtc_gpio_deinit((gpio_num_t)BOARD_PIN_BUTTON_BOOT);
+#if BOARD_PIN_WAKE != BOARD_PIN_BUTTON_BOOT
+    rtc_gpio_deinit((gpio_num_t)BOARD_PIN_WAKE);
+#endif
+}
+
+uint32_t furi_hal_power_get_off_trouble(esp_reset_reason_t* reset) {
+    *reset = power_off_last_reset;
+    return power_off_last_tries;
+}
+
 void furi_hal_power_shutdown(void) {
-    /* Wait for button release to avoid immediate wakeup */
-    while(gpio_get_level((gpio_num_t)BOARD_PIN_BUTTON_BOOT) == 0) {
+    /* Both buttons up for a while, or the press that chose "off" turns it on again */
+    const int wake_pin = power_wake_pin(0);
+    for(uint32_t up_ms = 0; up_ms < 200; up_ms += 10) {
+        if(gpio_get_level((gpio_num_t)BOARD_PIN_BUTTON_BOOT) == 0 ||
+           gpio_get_level((gpio_num_t)wake_pin) == 0) {
+            up_ms = 0;
+        }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
-    vTaskDelay(pdMS_TO_TICKS(200)); /* debounce */
 
-    /* Backlight + panel off.
-     *
-     * Deliberately NO gpio_hold_en() / gpio_deep_sleep_hold_en() here. Holding
-     * digital IOs across deep sleep makes esp_deep_sleep_start() run
-     * esp_sleep_isolate_digital_gpio(), which assert-fails with "the stack of the
-     * task calling esp_deep_sleep_start must be in internal ram" — and the
-     * power-service FuriThread stack lives in PSRAM (SPIRAM_ALLOW_STACK_EXTERNAL
-     * + SPIRAM_MALLOC_ALWAYSINTERNAL=1024 pushes the 4 KB stack external). That
-     * assert panicked (reset_reason=4) and rebooted on every power-off. Without
-     * the hold, the isolation step is skipped and deep sleep starts cleanly. */
+    power_off_tries = 0;
+    power_off_reset = ESP_RST_UNKNOWN;
+    power_off_at_us = esp_rtc_get_time_us();
+    power_off_magic = POWER_OFF_MAGIC;
+
 #ifdef BOARD_PIN_LCD_BL
     furi_hal_display_set_backlight(0);
 #endif
@@ -539,24 +641,6 @@ void furi_hal_power_shutdown(void) {
     }
 #endif
 
-    /* Wake on the BOOT/encoder button (GPIO0, active low). Its external
-     * boot-strapping pull-up keeps it HIGH across deep sleep, so it does not
-     * re-wake immediately — unlike the side key (GPIO6), which floats LOW and
-     * rebooted the device instantly (regression from the multi-boot PR). */
-#if SOC_PM_SUPPORT_EXT0_WAKEUP
-    esp_sleep_enable_ext0_wakeup((gpio_num_t)BOARD_PIN_BUTTON_BOOT, 0);
-#else
-    esp_deep_sleep_enable_gpio_wakeup(BIT(BOARD_PIN_BUTTON_BOOT), ESP_GPIO_WAKEUP_GPIO_LOW);
-#endif
-    /* Clear the deep-sleep GPIO auto-hold bit. It lives in the RTC domain
-     * (RTC_CNTL_DIG_ISO_REG) and SURVIVES resets/panics, so a firmware that once
-     * called gpio_deep_sleep_hold_en() leaves it set for every later boot. While
-     * it is set, esp_deep_sleep_start() runs esp_sleep_isolate_digital_gpio(),
-     * which assert-fails because our power-service stack is in PSRAM -> panic ->
-     * reboot. Only a full power-cycle would clear it otherwise, which is exactly
-     * why the reboot persisted across re-flashes. Disabling it unconditionally
-     * makes power-off deterministic regardless of what ran before. */
-    gpio_deep_sleep_hold_dis();
     /* Last thing before the lights go out. */
     power_sleep_mark();
     furi_hal_rtc_prepare_for_shutdown();
@@ -564,7 +648,7 @@ void furi_hal_power_shutdown(void) {
 #if BOARD_HAS_M5PM1
     furi_hal_m5pm1_power_off();
 #endif
-    esp_deep_sleep_start();
+    power_deep_sleep(0);
 }
 
 void furi_hal_power_off(void) {

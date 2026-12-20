@@ -32,9 +32,9 @@ If the device does not answer, unplug it, hold BOOT (on the T-Embed: the wheel p
 The firmware is in the root of this repository. After building it:
 
 ```
-python tools/add_momentum_release.py --version 2.4.0-own.10 --board t-embed-cc1101 --build-dir <repo>/build_t_embed --notes notes.txt
-python tools/add_momentum_release.py --version 2.4.0-own.10 --board t-display-s3 --build-dir <repo>/build_t_display_s3 --storage storage.bin --notes notes.txt
-python tools/add_momentum_release.py --version 2.4.0-own.10 --board m5stick-s3 --build-dir <repo>/build_m5stick_s3 --storage stick.bin --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.11 --board t-embed-cc1101 --build-dir <repo>/build_t_embed --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.11 --board t-display-s3 --build-dir <repo>/build_t_display_s3 --storage storage.bin --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.11 --board m5stick-s3 --build-dir <repo>/build_m5stick_s3 --storage stick.bin --notes notes.txt
 npm run build
 ```
 

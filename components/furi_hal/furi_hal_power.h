@@ -1,5 +1,6 @@
 #pragma once
 
+#include <esp_system.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -32,6 +33,14 @@ bool furi_hal_power_is_charging_done(void);
 
 void furi_hal_power_shutdown(void);
 void furi_hal_power_off(void);
+
+/** First thing in app_main(): goes back to sleep when the last power off ended
+ * in a crash, a brownout or a wake without a button. */
+void furi_hal_power_resume_off(void);
+
+/** How often that was needed for the last power off, 0: not at all.
+ * @param reset  the failure that interrupted it, or ESP_RST_UNKNOWN */
+uint32_t furi_hal_power_get_off_trouble(esp_reset_reason_t* reset);
 FURI_NORETURN void furi_hal_power_reset(void);
 
 bool furi_hal_power_enable_otg(void);
