@@ -35,6 +35,10 @@ export interface Board {
   custom?: boolean;
   /** Whose files are installed, if not its own. */
   files?: string;
+  /** 16 unless said otherwise. */
+  flashMB?: 8;
+  /** The firmware reads its screen from a record next to it. */
+  readsScreen?: boolean;
   pose: Pose;
   parts: Part[];
   /** Grouped by the thing you touch. */
@@ -102,6 +106,7 @@ export function customBoard(panel: Panel): Board {
       },
     ],
     storage: STORAGE,
+    readsScreen: true,
   };
 }
 
@@ -239,5 +244,65 @@ export const BOARDS: Board[] = [
       },
     ],
     storage: STORAGE,
+    readsScreen: true,
+  },
+  {
+    id: "m5stick-s3",
+    name: "StickS3",
+    boot: "Hold the power button until the green light blinks, then press Install again.",
+    flashMB: 8,
+    screen: { width: 240, height: 135 },
+    load: (screen) => import("./device/stick").then((m) => m.buildStick(screen)),
+    pose: { yaw: 0.36, pitch: 0.26, width: 64, height: 35, explode: 0, keep: ALL },
+    parts: [
+      {
+        anchor: "screen",
+        title: "Display",
+        chip: "ST7789, 240 x 135",
+        text: "1.14 inches, the smallest screen so far. The picture is scaled to it, the letters stay even.",
+        pose: { yaw: -0.62, pitch: 0.3, width: 92, height: 56, explode: 1, keep: ALL },
+      },
+      {
+        anchor: "buttons",
+        title: "Two buttons",
+        chip: "KEY1 and KEY2",
+        text: "The blue one is down, held it is OK. The one on the upper edge is up, held it is Back.",
+        pose: { yaw: 0.5, pitch: 0.42, width: 78, height: 46, explode: 0.35, keep: ALL, look: "buttons" },
+      },
+      {
+        anchor: "infrared",
+        title: "Infrared",
+        chip: "LED and receiver",
+        text: "Both are built in. It learns a remote control and switches the TV without any extra parts.",
+        pose: { yaw: 0.95, pitch: 0.3, width: 66, height: 40, explode: 0.6, keep: [2, 99], look: "infrared" },
+      },
+      {
+        anchor: "esp32",
+        title: "Wi-Fi, Bluetooth",
+        chip: "ESP32-S3-PICO-1",
+        text: "8 MB of flash and 8 MB of memory in one chip. 3.9 MB of the flash hold themes, apps and what you save.",
+        pose: { yaw: -0.3, pitch: 0.36, width: 62, height: 40, explode: 0.6, keep: [2, 99], look: "esp32" },
+      },
+      {
+        anchor: "power",
+        title: "Battery",
+        chip: "250 mAh",
+        text: "A click on the power button turns it on, a double click off. The level shows in the menu.",
+        pose: { yaw: 2.7, pitch: 0.36, width: 76, height: 46, explode: 1, keep: [0, 3], look: "power" },
+      },
+      {
+        anchor: "pins",
+        title: "Pins",
+        chip: "Hat2 and Grove",
+        text: "Sub-GHz and NFC are not inside. A CC1101 goes into the hat socket, a PN532 into the Grove socket.",
+        pose: { yaw: 0.95, pitch: -0.34, width: 68, height: 42, explode: 0.6, keep: [2, 99], look: "pins" },
+      },
+    ],
+    controls: [
+      { part: "Blue button, KEY1", keys: [["Click", "Down"], ["Hold", "OK"]] },
+      { part: "Side button, KEY2", keys: [["Click", "Up"], ["Hold", "Back"]] },
+      { part: "Both", keys: [["Click", "Switch up, down to left, right"], ["Hold", "Long OK"]] },
+    ],
+    storage: { offset: 0x420000, size: 0x3e0000 },
   },
 ];

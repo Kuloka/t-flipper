@@ -526,6 +526,12 @@ FuriHalNfcError furi_hal_nfc_init(void) {
     gpio_config(&irq_conf);
 #endif
 
+#if BOARD_NFC_EXTERNAL_ONLY
+    /* The reader is an optional module. Looking for it would hold up every boot
+     * of a board without one; acquire() looks when an app needs it. */
+    return FuriHalNfcErrorNone;
+#endif
+
     /* Only two attempts here: this blocks the boot. If the chip is still not
      * answering, acquire()/is_hal_ready() try again when an app needs it. */
     FuriHalNfcError err = pn532_bring_up(2);
@@ -601,6 +607,11 @@ FuriHalNfcError furi_hal_nfc_acquire(void) {
 }
 
 FuriHalNfcError furi_hal_nfc_release(void) {
+    /* An app that ignores a failed acquire() still releases on its way out. */
+    if(furi_mutex_get_owner(nfc_mutex) != furi_thread_get_current_id()) {
+        FURI_LOG_W(TAG, "release without acquire");
+        return FuriHalNfcErrorCommunication;
+    }
     furi_check(furi_mutex_release(nfc_mutex) == FuriStatusOk);
     return FuriHalNfcErrorNone;
 }

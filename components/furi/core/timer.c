@@ -10,6 +10,7 @@ struct FuriTimer {
     StaticTimer_t container;
     FuriTimerCallback cb_func;
     void* cb_context;
+    volatile bool closing; // being freed: may not be started again
 };
 
 // IMPORTANT: container MUST be the FIRST struct member
@@ -42,6 +43,7 @@ FuriTimer* furi_timer_alloc(FuriTimerCallback func, FuriTimerType type, void* co
 
     instance->cb_func = func;
     instance->cb_context = context;
+    instance->closing = false;
 
     const UBaseType_t reload = (type == FuriTimerTypeOnce ? pdFALSE : pdTRUE);
     const TimerHandle_t hTimer = xTimerCreateStatic(
@@ -55,6 +57,13 @@ FuriTimer* furi_timer_alloc(FuriTimerCallback func, FuriTimerType type, void* co
 void furi_timer_free(FuriTimer* instance) {
     furi_check(!furi_kernel_is_irq_or_masked());
     furi_check(instance);
+
+    /* The callback may be running right now and about to start its own timer
+     * again. That command would land behind the delete and touch freed memory.
+     * Forbid new starts and let the running callback finish: whatever it still
+     * posted is then in the queue ahead of the delete. */
+    instance->closing = true;
+    furi_timer_flush();
 
     TimerHandle_t hTimer = (TimerHandle_t)instance;
     furi_check(xTimerDelete(hTimer, portMAX_DELAY) == pdPASS);
@@ -88,6 +97,7 @@ FuriStatus furi_timer_start(FuriTimer* instance, uint32_t ticks) {
     furi_check(!furi_kernel_is_irq_or_masked());
     furi_check(instance);
     furi_check(ticks < portMAX_DELAY);
+    if(instance->closing) return FuriStatusErrorResource;
 
     TimerHandle_t hTimer = (TimerHandle_t)instance;
     FuriStatus stat;
@@ -105,6 +115,7 @@ FuriStatus furi_timer_restart(FuriTimer* instance, uint32_t ticks) {
     furi_check(!furi_kernel_is_irq_or_masked());
     furi_check(instance);
     furi_check(ticks < portMAX_DELAY);
+    if(instance->closing) return FuriStatusErrorResource;
 
     TimerHandle_t hTimer = (TimerHandle_t)instance;
     FuriStatus stat;

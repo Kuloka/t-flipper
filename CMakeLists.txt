@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 
 set(EXTRA_COMPONENT_DIRS "components")
+if(FLIPPER_PLAYGROUND)
+    list(APPEND EXTRA_COMPONENT_DIRS "tools/playground/component")
+endif()
 
 # ---------------------------------------------------------------------------
 # Patch libnet80211.a to allow raw TX of deauth/disassoc management frames.
@@ -40,6 +43,8 @@ endif()
 # Flashen, der OTA-Updater schreibt sie nach dem Flashen in /ext/.fw_version.
 # Ohne PROJECT_VER wuerde ESP-IDF "git describe" eintragen.
 # ---------------------------------------------------------------------------
+# A new version has to run CMake again, or the header keeps the old number.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/components/toolbox/fw_version.h")
 file(STRINGS "${CMAKE_SOURCE_DIR}/components/toolbox/fw_version.h" _furi_ver_line
     REGEX "^#define[ \t]+FURI_ESP32_VERSION[ \t]+\"")
 string(REGEX REPLACE ".*\"([^\"]+)\".*" "\\1" PROJECT_VER "${_furi_ver_line}")

@@ -41,8 +41,8 @@ bool findmy_scene_config_packet_on_event(void* context, SceneManagerEvent event)
                 app->scene_manager, FindMySceneConfig);
             memcpy(app->state.data, app->packet_buf, findmy_state_data_size(app->state.tag_type));
             findmy_state_save(&app->state);
-            furi_check(furi_hal_bt_extra_beacon_set_data(
-                app->state.data, findmy_state_data_size(app->state.tag_type)));
+            furi_hal_bt_extra_beacon_set_data(
+                app->state.data, findmy_state_data_size(app->state.tag_type));
             break;
         default:
             break;

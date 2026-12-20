@@ -105,7 +105,9 @@ static bool grad_horizontal = false;
 #define LCD_MISO_PIN (-1)
 #else
 #define LCD_SPI_HOST BOARD_LCD_SPI_HOST
-#define LCD_MISO_PIN gpio_sdcard_miso.pin
+/* Only a card on the same bus has a line back. The driver takes -1 for none. */
+#define LCD_MISO_PIN \
+    (BOARD_PIN_SD_MISO == UINT16_MAX ? -1 : (int)BOARD_PIN_SD_MISO)
 #endif
 #define LCD_CMD_BITS   BOARD_LCD_CMD_BITS
 #define LCD_PARAM_BITS BOARD_LCD_PARAM_BITS

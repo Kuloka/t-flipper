@@ -1205,6 +1205,11 @@ static void wlan_hal_power_down(void) {
 
 static void wlan_hal_stop_internal(bool deinit_wifi) {
     if(deinit_wifi) wlan_auth_memory_release();
+    if(!s_cmd_queue) {
+        /* No worker, so WiFi never ran: nothing to stop and nobody to ask. */
+        s_started = false;
+        return;
+    }
     if(s_started || deinit_wifi) {
         WlanCmd cmd = {
             .type = deinit_wifi ? WCMD_STOP_DEINIT : WCMD_STOP_KEEP_INIT,

@@ -6,6 +6,7 @@
 #include <boards/board.h>
 
 #include <driver/i2s_std.h>
+#include <furi_hal_speaker.h>
 #include <driver/gpio.h>
 #include <esp_heap_caps.h>
 
@@ -147,6 +148,7 @@ bool mp3_i2s_init(uint32_t sample_rate) {
         FURI_LOG_E(TAG, "i2s_channel_enable failed");
         goto err_std;
     }
+    furi_hal_speaker_amplifier(true);
 
     writer_run = true;
     writer_thread = furi_thread_alloc_ex("Mp3I2S", 4096, mp3_i2s_writer_task, NULL);
@@ -178,6 +180,7 @@ void mp3_i2s_deinit(void) {
         writer_thread = NULL;
     }
     if(i2s_tx) {
+        furi_hal_speaker_amplifier(false);
         i2s_channel_disable(i2s_tx);
         i2s_del_channel(i2s_tx);
         i2s_tx = NULL;

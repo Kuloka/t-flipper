@@ -279,11 +279,12 @@ int32_t totp_app() {
     }
 
     totp_cli_unregister_command_handler(cli_context);
-    totp_scene_director_deactivate_active_scene(plugin_state);
-
+    /* The GUI draws the scene from its own thread: take the view port away
+     * before the scene state is freed. */
     view_port_enabled_set(view_port, false);
     gui_remove_view_port(plugin_state->gui, view_port);
     view_port_free(view_port);
+    totp_scene_director_deactivate_active_scene(plugin_state);
     furi_mutex_free(main_loop_mutex);
     totp_plugin_state_free(plugin_state);
     return 0;

@@ -1,6 +1,7 @@
 #include "furi_hal.h"
 #include "boards/board.h"
 #include "furi_hal_screen.h"
+#include "furi_hal_m5pm1.h"
 #include <furi_hal_gpio.h>
 #include <esp_log.h>
 #include <nvs_flash.h>
@@ -39,6 +40,10 @@ void furi_hal_init_early(void) {
     furi_hal_gpio_init_simple(&nrf24_ce, GpioModeOutputPushPull);
     furi_hal_gpio_write(&nrf24_ce, false);
     ESP_LOGI(TAG, "NRF24_CE GPIO%d set LOW (standby)", BOARD_PIN_NRF24_CE);
+#endif
+
+#if BOARD_HAS_M5PM1
+    furi_hal_m5pm1_init();
 #endif
 
     /* Bring up the panel and backlight before the slower radio, USB, and

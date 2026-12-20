@@ -109,7 +109,7 @@ _boards_without_ir = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
 # release partition table has no ota_0 for it to target anyway.
 _release_build = os.environ.get("MOMENTUM_RELEASE_BUILD", "") not in ("", "0")
 
-if _board in ("lilygo_t_embed_cc1101", "lilygo_t_display_s3"):
+if _board in ("lilygo_t_embed_cc1101", "lilygo_t_display_s3", "m5stick_s3"):
     APPS.append("momentum_app")
     # Standalone configurable macro controller. The T-Embed can expose it as
     # either BLE HID or native USB HID; smaller C6 boards lack USB-OTG.
@@ -152,6 +152,7 @@ _boards_without_nrf24 = {
     "waveshare_c6_1.9",
     "waveshare_c6_1.47",
     "lilygo_t_display_s3",
+    "m5stick_s3",
 }
 
 if _board in _boards_without_ir:

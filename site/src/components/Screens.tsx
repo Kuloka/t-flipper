@@ -38,7 +38,7 @@ export default function Screens({ chosen, onChoose }: { chosen: number | null; o
         const { width, height } = landscape(panel);
         const [chip, size] = panel.name.split(", ");
         return (
-          <button key={panel.name} aria-pressed={i === chosen} onClick={() => onChoose(i)} style={{ flexGrow: panel.mm, flexBasis: panel.mm * 3 }}>
+          <button key={panel.name} aria-pressed={i === chosen} onClick={() => onChoose(i)} style={{ flexGrow: panel.mm, flexBasis: `calc(${panel.mm} * min(5.4px, 0.9vw))` }}>
             <canvas width={width} height={height} aria-hidden="true" />
             <span>
               {size.split(" x ").reverse().join(" x ")} <i>{chip}</i>

@@ -1,4 +1,5 @@
 #include "../bad_usb_app_i.h"
+#include <furi_hal_sd.h>
 
 typedef enum {
     BadUsbCustomEventErrorBack,
@@ -26,7 +27,9 @@ void bad_usb_scene_error_on_enter(void* context) {
             AlignCenter,
             AlignTop,
             FontSecondary,
-            "No SD card or\napp data found.\nThis app will not\nwork without\nrequired files.");
+            furi_hal_sd_has_slot() ?
+                "No SD card or\napp data found.\nThis app will not\nwork without\nrequired files." :
+                "No app data\nfound.\nThis app will not\nwork without\nrequired files.");
         widget_add_button_element(
             app->widget, GuiButtonTypeLeft, "Back", bad_usb_scene_error_event_callback, app);
     } else if(app->error == BadUsbAppErrorCloseRpc) {

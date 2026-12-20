@@ -30,6 +30,7 @@ IMAGES = [
 BOARDS = {
     "t-embed-cc1101": (None, "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)", None),
     "t-display-s3": ("T-Display", "LilyGO T-Display S3 (ESP32-S3, 16MB flash, 8MB PSRAM)", "0x520000"),
+    "m5stick-s3": ("StickS3", "M5Stack StickS3 (ESP32-S3-PICO-1, 8MB flash, 8MB PSRAM)", "0x420000"),
 }
 
 
@@ -46,8 +47,11 @@ def main():
     app = (args.build_dir / "furi_esp32.bin").read_bytes()
     if args.version.encode() not in app:
         raise SystemExit(f"furi_esp32.bin does not contain version {args.version}: wrong build?")
+    header = app[48:80].rstrip(b"\0").decode()  # what the site and the updater read
+    if header != args.version:
+        raise SystemExit(f"the image header says {header}, not {args.version}: run idf.py reconfigure")
     marker, hardware, storage_offset = BOARDS[args.board]
-    if (b"T-Display" in app) != (marker == "T-Display"):
+    if [m for m, _, _ in BOARDS.values() if m and m.encode() in app] != ([marker] if marker else []):
         raise SystemExit(f"furi_esp32.bin was not built for {args.board}")
     if bool(storage_offset) != bool(args.storage):
         raise SystemExit("--storage is needed for boards without an SD slot, and only for them")

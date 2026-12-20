@@ -17,8 +17,15 @@
 #include "scenes/storage_settings_scene.h"
 
 #include <settings_helpers/submenu_based.h>
+#include <furi_hal_sd.h>
 
 #define STORAGE_SETTINGS_MOUNT_INDEX 2
+
+/* The same screen on a board with a card slot and on one without. */
+#define SD_TEXT(card, internal) (furi_hal_sd_has_slot() ? (card) : (internal))
+#define SD_NOT_MOUNTED_HEADER   SD_TEXT("SD Card Not Mounted", "Storage Not Mounted")
+#define SD_NOT_MOUNTED_TEXT \
+    SD_TEXT("Try to reinsert\nor format SD\ncard.", "Restart or\nformat the\nstorage.")
 
 #ifdef __cplusplus
 extern "C" {

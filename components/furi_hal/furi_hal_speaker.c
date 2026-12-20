@@ -21,6 +21,8 @@
 
 #if BOARD_HAS_SPEAKER
 
+#include "furi_hal_m5pm1.h"
+
 #include <driver/i2s_std.h>
 #include <driver/gpio.h>
 #include <esp_timer.h>
@@ -239,6 +241,14 @@ size_t furi_hal_speaker_pcm_write(const int16_t* mono, size_t samples, uint32_t 
 
 /* ---- Public API ---- */
 
+void furi_hal_speaker_amplifier(bool on) {
+#if BOARD_HAS_M5PM1
+    furi_hal_m5pm1_speaker(on);
+#else
+    UNUSED(on);
+#endif
+}
+
 void furi_hal_speaker_init(void) {
     furi_assert(speaker_mutex == NULL);
     speaker_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
@@ -318,6 +328,7 @@ bool furi_hal_speaker_acquire(uint32_t timeout) {
             ESP_ERROR_CHECK(i2s_channel_enable(i2s_tx_handle));
             i2s_channel_enabled = true;
         }
+        furi_hal_speaker_amplifier(true);
         return true;
     }
     return false;
@@ -328,6 +339,7 @@ void furi_hal_speaker_release(void) {
     furi_check(furi_hal_speaker_is_mine());
 
     furi_hal_speaker_stop();
+    furi_hal_speaker_amplifier(false);
     furi_check(furi_mutex_release(speaker_mutex) == FuriStatusOk);
 }
 
@@ -387,6 +399,10 @@ void furi_hal_speaker_stop(void) {
 #else /* !BOARD_HAS_SPEAKER */
 
 /* ---- No-op stubs for boards without speaker hardware ---- */
+
+void furi_hal_speaker_amplifier(bool on) {
+    UNUSED(on);
+}
 
 void furi_hal_speaker_init(void) {
 }

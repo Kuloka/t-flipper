@@ -54,6 +54,7 @@ struct Gui {
     bool lockdown_inhibit;
     bool status_bar_hidden;
     bool direct_draw;
+    bool has_content; // false until the first screen: the boot picture stays
     ViewPortArray_t layers[GuiLayerMAX];
     Canvas* canvas;
 

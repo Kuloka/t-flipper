@@ -5,16 +5,16 @@
 <h1 align="center">T-FLIPPER</h1>
 
 <p align="center">
-  Flipper OS for the LilyGO T-Embed CC1101, the T-Display S3 and any ESP32-S3 with a screen of your own.
+  Flipper OS for the LilyGO T-Embed CC1101, the T-Display S3, the M5Stack StickS3 and any ESP32-S3 with a screen of your own.
 </p>
 
 <p align="center">
   <a href="https://kuloka.github.io/t-flipper/"><img src="https://img.shields.io/badge/Install_from_the_browser-ff8200?style=for-the-badge" alt="Install from the browser"></a>
-  <img src="https://img.shields.io/badge/version-2.4.0--own.9-0a0a0a?style=for-the-badge" alt="Version 2.4.0-own.9">
+  <img src="https://img.shields.io/badge/version-2.4.0--own.10-0a0a0a?style=for-the-badge" alt="Version 2.4.0-own.10">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-0a0a0a?style=for-the-badge" alt="GPLv3"></a>
 </p>
 
-A build of [Momentum for T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed) with fixes, a second board, its own boot screen and themes. Sub-GHz, NFC, infrared, BadUSB, U2F, Wi-Fi and Bluetooth apps run on hardware that costs a fraction of a Flipper Zero.
+A build of [Momentum for T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed) with fixes, more boards, its own boot screen and themes. Sub-GHz, NFC, infrared, BadUSB, U2F, Wi-Fi and Bluetooth apps run on hardware that costs a fraction of a Flipper Zero.
 
 <table>
   <tr>
@@ -57,13 +57,13 @@ A build of [Momentum for T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_F
 You need Chrome or Edge on a computer and a USB data cable.
 
 1. Open **[kuloka.github.io/t-flipper](https://kuloka.github.io/t-flipper/)**, pick your board and press Install.
-2. T-Embed: download `sdcard.zip` on the same page and unpack it into the root of a FAT32 card. The T-Display S3 gets its files together with the firmware.
+2. T-Embed: download `sdcard.zip` on the same page and unpack it into the root of a FAT32 card. The T-Display S3 and the StickS3 get their files together with the firmware.
 3. Open qFlipper. The device shows up by itself.
 
 > [!NOTE]
-> Version 2.4.0-own.9 is new and not tested on real hardware yet, home-made boards and the touch version of the T-Display S3 least of all. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
+> Version 2.4.0-own.10 is new and not tested on real hardware yet, the StickS3, home-made boards and the touch version of the T-Display S3 least of all. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
 
-The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. The T-Display S3 has no room for a second firmware and updates from the site.
+The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. The T-Display S3 and the StickS3 have no room for a second firmware and update from the site.
 
 ## What this build adds
 
@@ -85,19 +85,23 @@ The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. T
 
 ## Boards
 
-| | T-Embed CC1101 | T-Display S3 | Other ESP32-S3 |
-| --- | --- | --- | --- |
-| Input | Wheel and side key | Two buttons, touch | Two or six buttons |
-| Screen | 320x170 | 320x170 | Yours, over SPI |
-| Sub-GHz | CC1101 | With your own CC1101 | The same, if its pins are free |
-| NFC | PN532 | With your own PN532 | With your own PN532 |
-| Infrared | Yes | With your own LED | With your own LED |
-| Files | microSD | 11.4 MB of the flash | 11.4 MB of the flash |
-| Left out | | Doom, Wolf3D, sound, updates over Wi-Fi | The same |
+| | T-Embed CC1101 | T-Display S3 | M5Stack StickS3 | Other ESP32-S3 |
+| --- | --- | --- | --- | --- |
+| Input | Wheel and side key | Two buttons, touch | Two buttons | Two or six buttons |
+| Screen | 320x170 | 320x170 | 240x135 | Yours, over SPI |
+| Sub-GHz | CC1101 | With your own CC1101 | With your own CC1101 on Hat2 | The same, if its pins are free |
+| NFC | PN532 | With your own PN532 | With your own PN532 on Grove | With your own PN532 |
+| Infrared | Yes | With your own LED | Yes | With your own LED |
+| Files | microSD | 11.4 MB of the flash | 3.9 MB of the flash | 11.4 MB of the flash |
+| Left out | | Doom, Wolf3D, sound, updates over Wi-Fi | Doom, Wolf3D, microphone, updates over Wi-Fi | The same as T-Display S3 |
 
-The third column needs 16 MB of flash and 8 MB of octal PSRAM (N16R8).
+StickS3 support is new. It starts and its apps run in the emulator, but nobody has tried it on a real StickS3 yet: the screen, the sound, the battery level and infrared are written after the data sheets. If it does not start, please open an issue.
+
+The last column needs 16 MB of flash and 8 MB of octal PSRAM (N16R8).
 
 ### Two buttons
+
+On the StickS3 the side button is BOOT and the big one on the front is KEY.
 
 | | BOOT | KEY | Both |
 | --- | --- | --- | --- |
@@ -122,6 +126,9 @@ idf.py -B build_t_embed -DFLIPPER_BOARD=lilygo_t_embed_cc1101 build
 
 # T-Display S3
 idf.py -B build_t_display_s3 -DFLIPPER_BOARD=lilygo_t_display_s3 -DSDKCONFIG=build_t_display_s3/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig;sdkconfig.defaults.lilygo_t_display_s3" build
+
+# M5Stack StickS3
+idf.py -B build_m5stick_s3 -DFLIPPER_BOARD=m5stick_s3 -DSDKCONFIG=build_m5stick_s3/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig;sdkconfig.defaults.m5stick_s3" build
 ```
 
 Set the environment variable `FLIPPER_BOARD` to the same name first. The site is in [`site/`](site/README.md) and is published by GitHub Actions.

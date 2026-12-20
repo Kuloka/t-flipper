@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Check from "./components/Check";
 import DotText from "./components/DotText";
-import Drawing from "./components/Drawing";
+import Features from "./components/Features";
+import Front, { LiveScreen } from "./components/Front";
 import Logo from "./components/Logo";
 import Pad from "./components/Pad";
 import PcDeck from "./components/PcDeck";
@@ -8,6 +10,7 @@ import Screens from "./components/Screens";
 import Store from "./components/Store";
 import ThemeEditor from "./components/ThemeEditor";
 import ThemePreview from "./components/ThemePreview";
+import Wave from "./components/Wave";
 import Wiring from "./components/Wiring";
 import Stage, { type ScreenState } from "./device/Stage";
 import { BOARDS, customBoard, type Board } from "./devices";
@@ -64,11 +67,13 @@ const newest = (m: Manifest | null, board: Board) => {
   return own.find((r) => r.channel === "stable") ?? own[0] ?? null;
 };
 const TABS = [
-  ["install", "Install", "Flipper OS on your ESP32"],
+  ["install", "Install", "Plug in, click, done"],
   ["apps", "Apps", "Apps without taking the card out"],
   ["theme", "Your theme", "Your own theme from any GIF"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+/** The start of a note, up to the first stop. */
+const headline = (note: string) => note.split(/(?<=\w)(?:: |\. |, )/)[0];
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 
 export default function App() {
@@ -93,6 +98,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("install");
   /** Files are on their way to a device. */
   const [copying, setCopying] = useState(false);
+  /** The group of controls under the pointer. */
+  const [group, setGroup] = useState("");
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -163,12 +170,12 @@ export default function App() {
   const choosePanel = (panel: number) => {
     changeConfig({ ...config, panel, invert: PANELS[panel].invert, bgr: PANELS[panel].bgr });
     chooseBoard(custom);
-    window.scrollTo({ top: 0 });
+    document.querySelector("#install")!.scrollIntoView();
   };
 
   const openTab = (next: Tab) => {
     setTab(next);
-    window.scrollTo({ top: 0 });
+    document.querySelector("#install")!.scrollIntoView();
   };
 
   const chosenPort = () => (portChoice === "auto" ? null : (ports[Number(portChoice)]?.port ?? null));
@@ -181,13 +188,23 @@ export default function App() {
     refreshPorts();
   };
 
+  /** Connects and turns the page to the board that answered. @returns whether another one was chosen. */
+  const connect = async () => {
+    const info = await flasher.connect(baudrate, chosenPort());
+    setDevice(info);
+    const found = boards.find((b) => b.id === info.board);
+    if (!found || found === board) return false;
+    chooseBoard(found);
+    return true;
+  };
+
   const readDevice = async () => {
     setError(null);
     setFlash(IDLE);
     setPortChanged(false);
     try {
       await link.disconnect();
-      setDevice(await flasher.connect(baudrate, chosenPort()));
+      await connect();
       refreshPorts();
     } catch (e) {
       fail(e);
@@ -207,7 +224,7 @@ export default function App() {
     const entries = (files: FlashFile[]) => files.map((f) => ({ name: f.name, offset: f.offset, written: 0, total: f.size }));
     let files = release.files;
     // A board that was home-made before has to forget its screen, so the blank record is written too.
-    const settings = board.files || board.storage ? configFile(board.custom ? config : null) : null;
+    const settings = board.files || board.readsScreen ? configFile(board.custom ? config : null) : null;
     const extra = settings && ownNumber(release.version) >= READS_CONFIG ? [settings] : [];
     setFlash({ phase: "downloading", files: entries(files), currentFile: 0, message: "Connecting to the device" });
     const progress = (index: number, written: number, patch: Partial<FlashState>) =>
@@ -219,7 +236,14 @@ export default function App() {
       }));
     try {
       await link.disconnect(); // it may hold the port
-      if (!device) setDevice(await flasher.connect(baudrate, chosenPort()));
+      let info = device;
+      if (!info) {
+        if (await connect()) return; // the wrong board was chosen: a second click installs on the right one
+        info = flasher.info;
+      }
+      const needed = board.flashMB ?? 16;
+      if (info?.flashSizeBytes && info.flashSizeBytes !== needed * 1048576)
+        throw new Error(`This board has ${info.flashSizeBytes / 1048576} MB of flash, the files for the ${board.name} need ${needed} MB.`);
       if (board.storage && files.some((f) => f.storage)) {
         const write =
           storageMode === "write" || (storageMode === "auto" && (eraseAll || !(await flasher.hasStorage(board.storage))));
@@ -246,6 +270,7 @@ export default function App() {
       await flasher.flash(prepared, {
         eraseAll,
         baudrate,
+        flashMB: board.flashMB ?? 16,
         onProgress: (i, written, total) =>
           // esptool counts compressed bytes, the bar counts file bytes
           progress(i, total ? (written / total) * prepared[i].file.size : 0, {
@@ -285,8 +310,11 @@ export default function App() {
   else if (flash.phase === "done") status = `Version ${release?.version} is installed. The device is restarting.`;
   else if (state === "connecting") status = "Connecting. Pick the device in the browser window if it asks.";
   else if (portChanged) status = "One more click: press Continue and pick USB JTAG/serial debug unit.";
+  else if (device && device.board === board.id) status = `Found a ${board.name}${device.installedVersion ? ` with version ${device.installedVersion}` : ""}.${release ? " Press Install." : ""}`;
   else if (device?.installedVersion) status = `Connected. The device has version ${device.installedVersion}.`;
-  else if (device) status = "Connected. No known firmware found on the device.";
+  else if (device) status = "Connected, but nothing on the board tells its type. Choose it in the list.";
+  else if (manifest && !release) status = `No release for the ${board.name} yet. The firmware builds, but has not run on a real one.`;
+  else if (ports.length) status = "A board is plugged in.";
   const bad = !supported || Boolean(manifestError || error);
 
   const releases = releasesFor(manifest, board);
@@ -315,18 +343,21 @@ export default function App() {
 
   return (
     <>
-      <header className="top">
-        <a href="#install" className="brand" aria-label="T-FLIPPER, to the top">
+      <header className="top" id="top">
+        <a href="#top" className="brand" aria-label="T-FLIPPER, to the top">
           <Logo />
           <DotText text="T-FLIPPER" className="wordmark" />
         </a>
         <nav>
+          <a href="#install">Install</a>
           <a href="#inside">Inside</a>
+          <a href="#features">Features</a>
           <a href="#screens">Screens</a>
           <a href="#controls">Controls</a>
           <a href="#theme">Theme</a>
           <a href="#pc">PC Deck</a>
           <a href="#help">Help</a>
+          <a href="https://github.com/Kuloka/t-flipper">GitHub</a>
         </nav>
       </header>
 
@@ -335,10 +366,35 @@ export default function App() {
           <div className="track">
             <Stage board={board} screen={screen} panel={panelRef} steps={stepsRef} />
           </div>
-          <section className="hero" id="install">
-          <div className="panel" ref={panelRef}>
+          <section className="hero">
+            <div className="intro" ref={panelRef}>
+              <h1>
+                Flipper OS
+                <br />
+                on your ESP32
+              </h1>
+              <div>
+                <button
+                  className="button primary"
+                  disabled={!supported || !release || busy || Boolean(wrongPins)}
+                  onClick={() => {
+                    setTab("install");
+                    document.querySelector("#install")!.scrollIntoView();
+                    install();
+                  }}
+                >
+                  {installing ? `Installing ${percent}%` : release || !manifest ? `Install on ${board.name}` : "Not released yet"}
+                </button>
+                <a className="button" href="#install">
+                  Other board
+                </a>
+              </div>
+            </div>
+          </section>
+          <section id="install">
+          <div className="panel">
             <div className="bar-top">
-              <h1>{TABS.find(([id]) => id === tab)![2]}</h1>
+              <h2>{TABS.find(([id]) => id === tab)![2]}</h2>
               <div className="tabs" role="group" aria-label="What to do">
                 {TABS.map(([id, label]) => (
                   <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -367,6 +423,11 @@ export default function App() {
                   </label>
                 ))}
               </div>
+              {supported && (
+                <button type="button" className="link" onClick={readDevice}>
+                  Find out by USB
+                </button>
+              )}
             </fieldset>
 
             {board.custom && (
@@ -379,7 +440,7 @@ export default function App() {
               <li>
                 <h2>Firmware</h2>
                 <button className="button primary" onClick={install} disabled={!supported || !release || busy || Boolean(wrongPins)}>
-                  {installing ? `Installing ${percent}%` : portChanged ? "Continue" : `Install ${release?.version ?? ""}`}
+                  {installing ? `Installing ${percent}%` : portChanged ? "Continue" : release || !manifest ? `Install ${release?.version ?? ""}` : "Not released yet"}
                 </button>
                 {installing && (
                   <div className="bar" role="progressbar" aria-label="Install progress" aria-valuenow={percent}>
@@ -390,6 +451,9 @@ export default function App() {
                   {status || "Plug the board in with a USB data cable first."}
                 </p>
                 {error && supported && <p className="dim">{board.boot}</p>}
+                {flash.phase === "done" && (
+                  <Check board={board.files ?? board.id} name={board.name} version={release?.version} inFlash={Boolean(board.storage)} busy={busy} onWork={setCopying} />
+                )}
               </li>
               <li>
                 <h2>{board.storage ? "Files" : "SD card"}</h2>
@@ -412,6 +476,22 @@ export default function App() {
                 <p className="dim">Open it on this computer. The device shows up by itself.</p>
               </li>
             </ol>
+
+            {release && flash.phase !== "done" && (
+              <div className="fresh">
+                <h2>New in {release.version}</h2>
+                <ul>
+                  {release.notes.slice(0, 3).map((n) => (
+                    <li key={n} title={n}>
+                      {headline(n)}
+                    </li>
+                  ))}
+                </ul>
+                <a className="link" href="#help">
+                  All changes
+                </a>
+              </div>
+            )}
 
             <details>
               <summary>Options</summary>
@@ -482,6 +562,9 @@ export default function App() {
                       Check the installed version
                     </button>
                   )}
+                  {supported && flash.phase !== "done" && (
+                    <Check board={board.files ?? board.id} name={board.name} inFlash={Boolean(board.storage)} busy={busy} onWork={setCopying} />
+                  )}
                 </div>
               </div>
             </details>
@@ -502,6 +585,12 @@ export default function App() {
           </section>
         </div>
 
+        <section className="band lit" id="features">
+          <h2>What it does</h2>
+          <Features board={board.id} onStart={() => window.scrollTo({ top: 0 })} />
+          <p className="under">Click one to try it on the device at the top. These are demos made for this page.</p>
+        </section>
+
         <section className="band" id="screens">
           <h2>One firmware, any screen</h2>
           <Screens chosen={board.custom ? config.panel : null} onChoose={choosePanel} />
@@ -513,12 +602,16 @@ export default function App() {
 
         <section className={`band controls ${board.custom ? "no-drawing" : ""}`} id="controls">
           <h2>Controls</h2>
-          {!board.custom && <Drawing board={board.id} name={board.name} />}
+          {!board.custom && (
+            <Front board={board.id} name={board.name} active={group}>
+              <LiveScreen key={board.id} {...board.screen} />
+            </Front>
+          )}
           <div className="groups">
-            {board.controls.map((group) => (
-              <dl key={group.part}>
-                <h3>{group.part}</h3>
-                {group.keys.map(([action, key]) => (
+            {board.controls.map((g) => (
+              <dl key={g.part} onPointerEnter={() => setGroup(g.part)} onPointerLeave={() => setGroup("")}>
+                <h3>{g.part}</h3>
+                {g.keys.map(([action, key]) => (
                   <div key={action}>
                     <dt>{action}</dt>
                     <dd>{key}</dd>
@@ -549,7 +642,9 @@ export default function App() {
         </section>
 
         <section className="band pc" id="pc">
-          <PcDeck />
+          <Front board={board.custom ? "t-display-s3" : board.id} name={board.name}>
+            <PcDeck />
+          </Front>
           <div>
             <h2>PC Deck</h2>
             <p>
@@ -622,9 +717,16 @@ export default function App() {
         )}
       </main>
 
-      <footer className="band">
+      <footer>
+        <Wave text="T-FLIPPER" />
+        <p>
         Based on Momentum for T-Embed by ElicoftZ and the ESP32 port by Sor3nt, GPLv3. Transmit only on frequencies and at power
         levels that are legal where you live.
+        </p>
+        <p className="row">
+          <a href="https://github.com/Kuloka/t-flipper">Source on GitHub</a>
+          <a href="https://github.com/Kuloka/t-flipper/issues">Report a bug</a>
+        </p>
       </footer>
     </>
   );

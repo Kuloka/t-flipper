@@ -57,7 +57,7 @@ typedef struct {
     AutomationKeyboardLayout automation_kb_layout;
     uint8_t automation_kb_layout_count;
     char automation_kb_layout_name[TOTP_KB_LAYOUT_NAME_MAX_LENGTH + 1];
-    Control selected_control;
+    uint8_t selected_control; /* a Control, rolled as one byte */
     uint8_t active_font_index;
     FontInfo* active_font;
     uint8_t total_fonts_count;

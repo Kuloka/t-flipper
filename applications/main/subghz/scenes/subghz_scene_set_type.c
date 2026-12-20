@@ -279,7 +279,7 @@ bool subghz_scene_set_type_generate_protocol_from_infos(SubGhz* subghz) {
             subghz->scene_manager, SubGhzSceneSetType, SubGhzCustomEventManagerSet);
         scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSaveName);
     } else {
-        furi_string_set(subghz->error_str, "Function requires\nan SD card with\nfresh databases.");
+        furi_string_set(subghz->error_str, "Function requires\nfresh databases.");
         scene_manager_next_scene(subghz->scene_manager, SubGhzSceneShowError);
     }
     return generated_protocol;

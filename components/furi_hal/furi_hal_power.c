@@ -1,6 +1,7 @@
 #include "furi_hal_power.h"
 #include "furi_hal_bq27220.h"
 #include "furi_hal_bq25896.h"
+#include "furi_hal_m5pm1.h"
 #include "furi_hal_display.h"
 #include "furi_hal_rtc.h"
 #include "boards/board.h"
@@ -54,6 +55,7 @@ typedef struct {
     bool initialized;
     bool init_attempted;
     bool adc_ready;
+    bool gauge_ready; /* something measures the battery */
     bool adc_cali_ready;
     bool last_sample_ok;
     bool otg_enabled;
@@ -179,6 +181,11 @@ static void furi_hal_power_ensure_initialized(void) {
     furi_hal_power.charge_voltage_limit =
         furi_hal_power_quantize_charge_limit(FURI_HAL_POWER_FULL_BATTERY_VOLTAGE_V);
 
+#if BOARD_HAS_M5PM1
+    furi_hal_power.gauge_ready = furi_hal_m5pm1_is_present();
+    return;
+#endif
+
     /* A home-made board has no known battery divider. */
     if(furi_hal_screen_is_custom()) return;
 
@@ -218,6 +225,7 @@ static void furi_hal_power_ensure_initialized(void) {
     furi_hal_power.adc_unit = adc_unit;
     furi_hal_power.adc_channel = adc_channel;
     furi_hal_power.adc_ready = true;
+    furi_hal_power.gauge_ready = true;
     furi_hal_power.adc_cali_ready = furi_hal_power_adc_calibration_init(
         adc_unit, adc_channel, channel_config.atten, &furi_hal_power.adc_cali_handle);
     furi_hal_power.initialized = true;
@@ -229,7 +237,7 @@ static bool furi_hal_power_is_usb_present(void) {
 
 static void furi_hal_power_refresh_sample(void) {
     furi_hal_power_ensure_initialized();
-    if(!furi_hal_power.adc_ready) {
+    if(!furi_hal_power.gauge_ready) {
         furi_hal_power.last_sample_ok = false;
         return;
     }
@@ -239,6 +247,22 @@ static void furi_hal_power_refresh_sample(void) {
        furi_hal_power.last_sample_ok) {
         return;
     }
+
+#if BOARD_HAS_M5PM1
+    /* The chip sees the battery and USB apart, so nothing has to be guessed. */
+    uint16_t battery_mv = 0;
+    uint16_t usb_mv = 0;
+    furi_hal_power.last_sample_ok = furi_hal_m5pm1_get_voltages(&battery_mv, &usb_mv);
+    if(!furi_hal_power.last_sample_ok) return;
+    const float battery_voltage = battery_mv / 1000.0f;
+    const float usb_voltage = usb_mv / 1000.0f;
+    furi_hal_power.last_battery_voltage = battery_voltage;
+    furi_hal_power.last_supply_voltage =
+        usb_voltage >= FURI_HAL_POWER_USB_PRESENT_THRESHOLD_V ? usb_voltage : battery_voltage;
+    furi_hal_power.has_battery_reading = true;
+    furi_hal_power.last_sample_us = now;
+    return;
+#endif
 
     int raw_value = 0;
     if(adc_oneshot_read(furi_hal_power.adc_handle, furi_hal_power.adc_channel, &raw_value) != ESP_OK) {
@@ -403,7 +427,7 @@ void furi_hal_power_init(void) {
 
 bool furi_hal_power_gauge_is_ok(void) {
     if(furi_hal_bq27220_is_present()) return true;
-    if(!furi_hal_power.adc_handle) return true;
+    if(!furi_hal_power.gauge_ready) return true;
     furi_hal_power_refresh_sample();
     return furi_hal_power.last_sample_ok;
 }
@@ -446,7 +470,7 @@ uint8_t furi_hal_power_get_pct(void) {
     if(furi_hal_bq27220_is_present()) {
         return furi_hal_bq27220_get_charge_pct();
     }
-    if(!furi_hal_power.adc_handle) {
+    if(!furi_hal_power.gauge_ready) {
         return 100; /* No ADC, no fuel gauge → USB powered */
     }
     const float battery_voltage = furi_hal_power_get_estimated_battery_voltage();
@@ -472,6 +496,9 @@ bool furi_hal_power_is_charging(void) {
     if(furi_hal_bq27220_is_present()) {
         return furi_hal_bq27220_is_charging();
     }
+#if BOARD_HAS_M5PM1
+    return furi_hal_m5pm1_is_charging();
+#endif
     furi_hal_power_refresh_sample();
     return furi_hal_power_is_usb_present() && (furi_hal_power.suppress_charge == 0);
 }
@@ -534,6 +561,9 @@ void furi_hal_power_shutdown(void) {
     power_sleep_mark();
     furi_hal_rtc_prepare_for_shutdown();
 
+#if BOARD_HAS_M5PM1
+    furi_hal_m5pm1_power_off();
+#endif
     esp_deep_sleep_start();
 }
 

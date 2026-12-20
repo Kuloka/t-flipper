@@ -53,6 +53,8 @@ export interface DeviceInfo {
   installedProject: string | null;
   installedVersion: string | null;
   portLabel: string;
+  /** Id from src/devices.ts, when the contents of the flash tell the board. */
+  board: string | null;
   compatible: boolean;
 }
 

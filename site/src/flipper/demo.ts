@@ -7,7 +7,7 @@ import { H, Lcd, W, type IconName } from "./lcd";
 export type Key = "up" | "down" | "left" | "right" | "ok" | "back";
 
 /** A screen of the demo. `key` returns a new screen, or "back" to leave. */
-interface Screen {
+export interface Screen {
   draw(lcd: Lcd, time: number): void;
   key(key: Key): Screen | "back" | void;
 }
@@ -138,29 +138,32 @@ class Scan implements Screen {
   key = leave;
 }
 
-class Raw implements Screen {
+export class Raw implements Screen {
   private wave = Array<number>(115).fill(1);
+  /** Strength of a made-up signal. Without it the pointer plays. */
+  level: number | null = null;
   private last = 0;
   draw(lcd: Lcd, time: number) {
+    const signal = this.level ?? world.signal;
     if (time - this.last > 45) {
       this.last = time;
       this.wave.shift();
-      this.wave.push(1 + world.signal * 17 * (0.35 + 0.65 * Math.random()) + Math.random());
+      this.wave.push(1 + signal * 17 * (0.35 + 0.65 * Math.random()) + Math.random());
     }
     lcd.text(1, 9, "433.92");
     lcd.text(36, 9, "AM650");
-    lcd.text(78, 9, "move mouse");
+    if (this.level === null) lcd.text(78, 9, "move mouse");
     lcd.box(0, 12, W, 1);
     this.wave.forEach((v, i) => lcd.box(i, 32 - Math.round(v), 1, Math.round(v) * 2));
     lcd.box(115, 14, 1, 38);
-    lcd.box(119, 51 - Math.round(world.signal * 36), 6, 1 + Math.round(world.signal * 36));
+    lcd.box(119, 51 - Math.round(signal * 36), 6, 1 + Math.round(signal * 36));
     lcd.box(0, 52, W, 1);
-    lcd.center(62, "REC  " + `${Math.round(-96 + world.signal * 60)} dBm`);
+    lcd.center(62, "REC  " + `${Math.round(-96 + signal * 60)} dBm`);
   }
   key = leave;
 }
 
-class Nfc implements Screen {
+export class Nfc implements Screen {
   draw(lcd: Lcd, time: number) {
     lcd.icon(2, 8, "NfcManual");
     lcd.text(68, 24, "Reading", "primary");
@@ -170,7 +173,7 @@ class Nfc implements Screen {
   key = leave;
 }
 
-class Remote implements Screen {
+export class Remote implements Screen {
   private at = 0;
   private sent = -1e9;
   private now = 0;
@@ -197,7 +200,7 @@ class Remote implements Screen {
   }
 }
 
-class BadUsb implements Screen {
+export class BadUsb implements Screen {
   private start = -1;
   draw(lcd: Lcd, time: number) {
     if (this.start < 0) this.start = time;
@@ -261,7 +264,7 @@ class PcDeck implements Screen {
   }
 }
 
-class Clock implements Screen {
+export class Clock implements Screen {
   draw(lcd: Lcd) {
     const now = new Date();
     const two = (n: number) => String(n).padStart(2, "0");
@@ -317,7 +320,7 @@ class Settings implements Screen {
   }
 }
 
-class Snake implements Screen {
+export class Snake implements Screen {
   private body = [5, 4, 3].map((x) => ({ x, y: 7 }));
   private way: Key = "right";
   private next: Key = "right";
@@ -339,6 +342,19 @@ class Snake implements Screen {
     lcd.frame(26, 17, 76, 30);
     lcd.center(30, "Game over", "primary");
     lcd.center(42, `Score ${this.body.length - 3}, OK again`);
+  }
+  /** Plays by itself: towards the fruit, round its own body. */
+  pilot() {
+    if (this.over) return void Object.assign(this, new Snake());
+    const [head] = this.body;
+    const ways: [Key, number, number][] = [["right", 1, 0], ["left", -1, 0], ["down", 0, 1], ["up", 0, -1]];
+    const far = (dx: number, dy: number) => Math.abs(head.x + dx - this.fruit.x) + Math.abs(head.y + dy - this.fruit.y);
+    const free = ways.filter(([, dx, dy]) => {
+      const [x, y] = [head.x + dx, head.y + dy];
+      return x >= 0 && y >= 0 && x <= 30 && y <= 14 && !this.body.some((b) => b.x === x && b.y === y);
+    });
+    free.sort((a, b) => far(a[1], a[2]) - far(b[1], b[2]));
+    if (free[0]) this.next = free[0][0];
   }
   private step() {
     this.way = this.next;
@@ -377,6 +393,9 @@ export class Demo {
     const next = this.stack[this.stack.length - 1].key(key);
     if (next === "back") this.stack.pop();
     else if (next) this.stack.push(next);
+  }
+  open(screen: Screen) {
+    this.stack = [this.stack[0], screen];
   }
   draw(time: number) {
     this.lcd.clear();

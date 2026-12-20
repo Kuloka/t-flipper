@@ -307,7 +307,9 @@ bool gap_extra_beacon_set_config(const GapExtraBeaconConfig* config) {
             address[i] = config->address[sizeof(address) - 1 - i];
         }
         address[5] = (address[5] & 0x3fU) | 0xc0U;
-        if(ble_hs_id_set_rnd(address) != 0) return false;
+        /* The host has no lock to take before it runs. Nothing can be sent
+         * then either, and the next start needs a new config anyway. */
+        if(!nimble_glue_is_synced() || ble_hs_id_set_rnd(address) != 0) return false;
     }
 
     return true;

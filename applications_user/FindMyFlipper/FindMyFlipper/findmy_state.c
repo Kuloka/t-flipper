@@ -99,15 +99,16 @@ bool findmy_state_load(FindMyState* out_state) {
 void findmy_state_apply(FindMyState* state) {
     // This function applies initial state to the beacon (loaded values)
     if(furi_hal_bt_extra_beacon_is_active()) {
-        furi_check(furi_hal_bt_extra_beacon_stop());
+        furi_hal_bt_extra_beacon_stop();
     }
-    furi_check(furi_hal_bt_extra_beacon_set_config(&state->config));
+    furi_hal_bt_extra_beacon_set_config(&state->config);
     findmy_update_payload_battery(state->data, state->battery_level, state->tag_type);
 
     furi_check(
         furi_hal_bt_extra_beacon_set_data(state->data, findmy_state_data_size(state->tag_type)));
     if(state->beacon_active) {
-        furi_check(furi_hal_bt_extra_beacon_start());
+        /* Fails while BLE is off, for example in WiFi mode. */
+        if(!furi_hal_bt_extra_beacon_start()) FURI_LOG_W("FindMy", "Beacon not started");
     }
 }
 

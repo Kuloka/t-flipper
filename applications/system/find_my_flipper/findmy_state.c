@@ -96,7 +96,8 @@ static void findmy_state_update_payload_battery(FindMyState* state) {
     if(state->tag_type == FindMyTypeApple) {
         uint32_t battery_capacity = furi_hal_power_get_battery_full_capacity();
         uint32_t battery_remaining = furi_hal_power_get_battery_remaining_capacity();
-        uint8_t battery_percent = (battery_remaining * 100) / battery_capacity;
+        uint8_t battery_percent =
+            battery_capacity ? (battery_remaining * 100) / battery_capacity : 0;
         uint8_t battery_level;
 
         if(battery_percent > 80) {

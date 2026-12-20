@@ -5,10 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0a0a0a" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+    <style>
+      html { background: #0a0a0a; }
+      #boot {
+        position: fixed; inset: 0;
+        background:
+          linear-gradient(transparent 62svh, #0a0a0a 62svh),
+          radial-gradient(circle at 50% 42svh, #ff8200 min(33svh, 39vw), transparent calc(min(33svh, 39vw) + 1px)), #0a0a0a;
+      }
+      #boot img { position: absolute; left: 0; top: 28svh; width: 100%; height: 48svh; object-fit: contain; scale: 1.2; }
+    </style>
     <title>T-FLIPPER: Flipper OS on ESP32</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Seen while the page loads. React puts the same picture in its place. -->
+      <div id="boot"><img alt="" /></div>
+    </div>
+    <script>
+      (function () {
+        var board = "t-embed-cc1101";
+        try { board = localStorage.getItem("board") || board; } catch (e) {}
+        if (board !== "custom") document.querySelector("#boot img").src = "%BASE_URL%posters/" + board + ".webp";
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

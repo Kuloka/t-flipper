@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Make the storage partition of boards that have no SD slot (T-Display S3).
+"""Make the storage partition of boards that have no SD slot.
 
-  python tools/make_flash_storage.py SD_DIR OUT.bin
+  python tools/make_flash_storage.py SD_DIR OUT.bin [--board m5stick_s3]
 
 SD_DIR is the unpacked sdcard.zip. Every file takes whole 4 KB clusters, so the
 image holds what is useful on this board, not the whole package, and leaves
@@ -18,12 +18,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TABLE = ROOT / "partitions_t_display_s3_16mb.csv"
-FREE_WANTED = 2_500_000  # bytes left for the user
 
 FOLDERS = [
     "asset_packs/MrRobot", "asset_packs/Momentum", "nfc/assets", "subghz/assets",
-    "lfrfid", "u2f", "ble", "wifi", "webfs", "badusb", "apps_data/js_app", "apps_data/nfc", "apps_assets/hotspot_arcade",
+    "lfrfid", "u2f", "ble", "wifi", "webfs", "badusb", "apps_data/js_app", "apps_data/nfc", "apps_assets/hotspot_arcade", "apps_assets/totp",
     "apps",
 ]
 # one file per kind of appliance; the 800 separate remotes would not fit
@@ -35,6 +33,21 @@ SKIP_APPS = {
     "doom", "wolf3d", "fz_nrf24_jammer", "rfid2_reader", "t_embed_snake", "proto_pirate",
     "mic_level", "mic_logger", "mic_sonar", "mic_waterfall", "tone_gen", "ultrasonic", "voice_notes",
 }
+# The StickS3 has 3.9 MB for files. Parsers and apps for radio modules it does
+# not carry stay out; one can copy them over from sdcard.zip.
+STICK_SKIP_FOLDERS = {"asset_packs/Momentum", "apps_data/nfc", "apps_assets/hotspot_arcade"}
+STICK_SKIP_APPS = (SKIP_APPS - {"tone_gen", "ultrasonic"}) | {
+    "hotspot_arcade", "passy", "tagtinker", "wmbuster", "weather_station", "pocsag_pager", "nfc_rfid_detector",
+    "flipper_xremote", "tamagotchi_p1", "trackerflipx", "blackjack_split", "vin_decoder",
+}
+STICK_DOLPHIN = ["L1_Waves_128x50", "L1_Laptop_128x51", "L1_Sleep_128x64"]
+STICK_ROBOT = ["ROBOT_MASK", "ROBOT_ELLIOT", "ROBOT_TERMINAL"]
+STICK_IR = ["infrared/assets/fans.ir", "infrared/assets/leds.ir", "infrared/assets/bluray_dvd.ir"]
+# table, bytes left for the user, folders and apps left out
+BOARDS = {
+    "lilygo_t_display_s3": ("partitions_t_display_s3_16mb.csv", 2_500_000, set(), SKIP_APPS),
+    "m5stick_s3": ("partitions_m5stick_s3_8mb.csv", 700_000, STICK_SKIP_FOLDERS, STICK_SKIP_APPS),
+}
 DOLPHIN = [
     "L1_Waves_128x50", "L1_Laptop_128x51", "L1_Recording_128x51", "L1_Read_books_128x64", "L1_Sleep_128x64",
     "L1_Boxing_128x64", "L1_Cry_128x64", "L2_Hacking_pc_128x64", "L2_Soldering_128x64", "L3_Lab_research_128x54",
@@ -42,23 +55,36 @@ DOLPHIN = [
 EMPTY = ["infrared", "nfc", "subghz", "subghz_remote", "ibutton", "authenticator", "macro", "backup", "apps_data/findmy"]
 
 
-def collect(sd, stage):
+def animations(sd, stage, folder, names):
+    """Copy only these animations and drop the others from the manifest."""
+    for old in [p for p in (stage / folder).glob("*") if p.is_dir()]:
+        shutil.rmtree(old)
+    for name in names:
+        shutil.copytree(sd / folder / name, stage / folder / name)
+    head, *entries = re.split(r"\n\n(?=Name: )", (sd / folder / "manifest.txt").read_text().strip())
+    kept = [e for e in entries if e.split("\n")[0][6:].strip() in names]
+    assert len(kept) == len(names), f"animation missing in {folder}/manifest.txt"
+    (stage / folder / "manifest.txt").write_text("\n\n".join([head, *kept]) + "\n", newline="\n")
+
+
+def collect(sd, stage, board, skip_folders, skip_apps):
     for folder in FOLDERS:
+        if folder in skip_folders:
+            continue
         shutil.copytree(sd / folder, stage / folder, dirs_exist_ok=True)
     for fap in (stage / "apps").rglob("*.fap"):
-        if fap.stem in SKIP_APPS:
+        if fap.stem in skip_apps:
             fap.unlink()
     for pattern in FILES:
         for path in sd.glob(pattern):
             target = stage / path.relative_to(sd)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, target)
-    for name in DOLPHIN:
-        shutil.copytree(sd / "dolphin" / name, stage / "dolphin" / name)
-    head, *entries = re.split(r"\n\n(?=Name: )", (sd / "dolphin/manifest.txt").read_text().strip())
-    kept = [e for e in entries if e.split("\n")[0][6:].strip() in DOLPHIN]
-    assert len(kept) == len(DOLPHIN), "animation missing in dolphin/manifest.txt"
-    (stage / "dolphin/manifest.txt").write_text("\n\n".join([head, *kept]) + "\n", newline="\n")
+    animations(sd, stage, "dolphin", STICK_DOLPHIN if board == "m5stick_s3" else DOLPHIN)
+    if board == "m5stick_s3":
+        animations(sd, stage, "asset_packs/MrRobot/Anims", STICK_ROBOT)
+        for name in STICK_IR:
+            (stage / name).unlink()
     for name in EMPTY:
         (stage / name).mkdir(parents=True, exist_ok=True)
 
@@ -67,21 +93,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("sd", type=Path)
     ap.add_argument("out", type=Path)
+    ap.add_argument("--board", choices=BOARDS, default="lilygo_t_display_s3")
     args = ap.parse_args()
+    table, free_wanted, skip_folders, skip_apps = BOARDS[args.board]
 
-    row = next(line for line in TABLE.read_text().splitlines() if line.startswith("storage,"))
+    row = next(line for line in (ROOT / table).read_text().splitlines() if line.startswith("storage,"))
     size = int(row.split(",")[4], 16)
     generator = Path(os.environ["IDF_PATH"]) / "components/fatfs/wl_fatfsgen.py"
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "sd"
         stage.mkdir()
-        collect(args.sd, stage)
+        collect(args.sd, stage, args.board, skip_folders, skip_apps)
         files = [p for p in stage.rglob("*") if p.is_file()]
         used = sum(-(-p.stat().st_size // 4096) for p in files) * 4096
         used += sum(4096 * (1 + len(list(p.iterdir())) * 96 // 4096) for p in stage.rglob("*") if p.is_dir())
         print(f"{len(files)} files, {used} of {size} bytes")
-        if size - used < FREE_WANTED:
-            raise SystemExit("too much: less than 2.5 MB would stay free")
+        if size - used < free_wanted:
+            raise SystemExit(f"too much: less than {free_wanted} bytes would stay free")
         subprocess.run([sys.executable, str(generator), str(stage), "--long_name_support", "--use_default_datetime",
                         "--partition_size", str(size), "--output_file", str(args.out)], check=True)
         check(args.out, stage, size)

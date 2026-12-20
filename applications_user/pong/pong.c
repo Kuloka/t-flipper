@@ -281,11 +281,12 @@ int32_t flipper_pong_app()
         view_port_update(view_port);
     }
 
-    furi_message_queue_free(event_queue);
-    furi_mutex_free(players.mutex);
+    /* The timer and the view port still use the queue and the mutex. */
+    furi_timer_free(timer);
     gui_remove_view_port(gui, view_port);
     view_port_free(view_port);
-    furi_timer_free(timer);
+    furi_message_queue_free(event_queue);
+    furi_mutex_free(players.mutex);
     furi_record_close(RECORD_GUI);
 
     return 0;

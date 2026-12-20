@@ -34,7 +34,7 @@ typedef struct {
     size_t token_name_length;
     char* token_secret;
     size_t token_secret_length;
-    Control selected_control;
+    uint8_t selected_control; /* a Control, rolled as one byte */
     int16_t screen_y_offset;
     TokenHashAlgo algo;
     uint8_t digits_count_index;

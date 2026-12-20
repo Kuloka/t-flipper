@@ -27,6 +27,7 @@ struct ViewDispatcher {
 
     View* ongoing_input_view;
     uint8_t ongoing_input;
+    uint8_t lost_releases; /* keys released while input_queue was full */
 
     ViewDispatcherCustomEventCallback custom_event_callback;
     ViewDispatcherNavigationEventCallback navigation_event_callback;

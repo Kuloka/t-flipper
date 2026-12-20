@@ -43,7 +43,11 @@ static bool hid_key_release(uint16_t button, void* context) {
 static void totp_type_code_worker_type_code(TotpUsbTypeCodeWorkerContext* context) {
     context->usb_mode_prev = furi_hal_usb_get_config();
     furi_hal_usb_unlock();
-    furi_check(furi_hal_usb_set_config(&usb_hid, NULL) == true);
+    if(!furi_hal_usb_set_config(&usb_hid, NULL)) {
+        // The port is busy or did not start: nothing to type on
+        context->usb_mode_prev = NULL;
+        return;
+    }
     uint8_t i = 0;
     do {
         furi_delay_ms(500);

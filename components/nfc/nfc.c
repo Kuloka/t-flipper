@@ -270,7 +270,10 @@ static int32_t nfc_worker_poller(void* context) {
 }
 
 Nfc* nfc_alloc(void) {
-    furi_check(furi_hal_nfc_acquire() == FuriHalNfcErrorNone);
+    /* No reader on this board, or it does not answer. Apps do not expect NULL
+     * here; without the chip every HAL call reports an error and they simply
+     * find no card. */
+    if(furi_hal_nfc_acquire() != FuriHalNfcErrorNone) FURI_LOG_W(TAG, "no NFC reader");
 
     Nfc* instance = malloc(sizeof(Nfc));
     instance->state = NfcStateIdle;

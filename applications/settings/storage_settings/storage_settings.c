@@ -14,6 +14,19 @@ const SubmenuSettingsHelperDescriptor descriptor_template = {
         },
 };
 
+/* No card slot: /ext is part of the flash, there is nothing to take out. */
+static const SubmenuSettingsHelperDescriptor descriptor_no_slot = {
+    .app_name = "Storage",
+    .options_cnt = 4,
+    .options =
+        {
+            {.name = "About Storage", .scene_id = StorageSettingsSDInfo},
+            {.name = "Format Storage", .scene_id = StorageSettingsFormatConfirm},
+            {.name = "Benchmark Storage", .scene_id = StorageSettingsBenchmarkConfirm},
+            {.name = "Factory Reset", .scene_id = StorageSettingsFactoryReset},
+        },
+};
+
 static bool storage_settings_custom_event_callback(void* context, uint32_t event) {
     furi_assert(context);
     StorageSettings* app = context;
@@ -54,11 +67,13 @@ static StorageSettings* storage_settings_alloc(void) {
     view_dispatcher_add_view(
         app->view_dispatcher, StorageSettingsViewDialogEx, dialog_ex_get_view(app->dialog_ex));
 
+    const SubmenuSettingsHelperDescriptor* descriptor =
+        furi_hal_sd_has_slot() ? &descriptor_template : &descriptor_no_slot;
     size_t descriptor_size =
         sizeof(SubmenuSettingsHelperDescriptor) +
-        (descriptor_template.options_cnt * sizeof(SubmenuSettingsHelperOption));
+        (descriptor->options_cnt * sizeof(SubmenuSettingsHelperOption));
     app->helper_descriptor = malloc(descriptor_size);
-    memcpy(app->helper_descriptor, &descriptor_template, descriptor_size);
+    memcpy(app->helper_descriptor, descriptor, descriptor_size);
     app->settings_helper = submenu_settings_helpers_alloc(app->helper_descriptor);
     submenu_settings_helpers_assign_objects(
         app->settings_helper,

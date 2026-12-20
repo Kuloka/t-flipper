@@ -34,13 +34,21 @@ void archive_scene_show_on_enter(void* context) {
     furi_assert(context);
     ArchiveApp* instance = context;
 
+    ArchiveFile_t* current = archive_get_current_file(instance->browser);
+    if(!current) {
+        /* The list was reloaded meanwhile and is empty. Back leaves. */
+        widget_add_string_element(
+            instance->widget, 64, 32, AlignCenter, AlignCenter, FontPrimary, "File not found");
+        view_dispatcher_switch_to_view(instance->view_dispatcher, ArchiveViewWidget);
+        return;
+    }
+
     FuriString* filename;
     filename = furi_string_alloc();
 
     FuriString* buffer;
     buffer = furi_string_alloc();
 
-    ArchiveFile_t* current = archive_get_current_file(instance->browser);
     Storage* fs_api = furi_record_open(RECORD_STORAGE);
     File* file = storage_file_alloc(fs_api);
 

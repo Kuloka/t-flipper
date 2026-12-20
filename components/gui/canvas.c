@@ -35,9 +35,8 @@ Canvas* canvas_init(void) {
     // Wake up display
     u8g2_SetPowerSave(&canvas->fb, 0);
 
-    // Clear buffer and send to device
+    // Not sent to the device: the boot picture stays until the first screen
     canvas_clear(canvas);
-    canvas_commit(canvas);
 
     return canvas;
 }

@@ -1,4 +1,5 @@
 #include "../u2f_app_i.h"
+#include <furi_hal_sd.h>
 
 static void u2f_scene_error_event_callback(GuiButtonType result, InputType type, void* context) {
     furi_assert(context);
@@ -21,7 +22,9 @@ void u2f_scene_error_on_enter(void* context) {
             AlignCenter,
             AlignTop,
             FontSecondary,
-            "No SD card or\napp data found.\nThis app will not\nwork without\nrequired files.");
+            furi_hal_sd_has_slot() ?
+                "No SD card or\napp data found.\nThis app will not\nwork without\nrequired files." :
+                "No app data\nfound.\nThis app will not\nwork without\nrequired files.");
         widget_add_button_element(
             app->widget, GuiButtonTypeLeft, "Back", u2f_scene_error_event_callback, app);
     } else if(app->error == U2fAppErrorCloseRpc) {

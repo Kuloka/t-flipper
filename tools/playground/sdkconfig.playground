@@ -1,0 +1,6 @@
+# On top of the T-Display S3 config: checks that make a hidden memory error
+# crash at once, with the place it happened.
+CONFIG_HEAP_POISONING_COMPREHENSIVE=y
+CONFIG_COMPILER_STACK_CHECK_MODE_STRONG=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30

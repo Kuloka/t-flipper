@@ -8,6 +8,7 @@
 
 #include <esp_bt.h>
 #include <esp_log.h>
+#include <nvs.h>
 #include <nvs_flash.h>
 
 #include <host/ble_hs.h>
@@ -344,6 +345,18 @@ uint8_t nimble_glue_own_address_type(void) {
 }
 
 bool nimble_glue_remove_all_bonds(void) {
+    if(!nimble_glue_is_initialized()) {
+        /* Bluetooth is off and the host has no lock to take yet. The bonds are
+         * in NVS, where the host reads them from when it starts. */
+        nvs_handle_t nvs;
+        esp_err_t err = nvs_open("nimble_bond", NVS_READWRITE, &nvs);
+        if(err != ESP_OK) return false;
+        err = nvs_erase_all(nvs);
+        if(err == ESP_OK) err = nvs_commit(nvs);
+        nvs_close(nvs);
+        return err == ESP_OK;
+    }
+
     ble_addr_t peers[CONFIG_BT_NIMBLE_MAX_BONDS];
     int peer_count = 0;
     int rc = ble_store_util_bonded_peers(

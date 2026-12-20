@@ -26,6 +26,10 @@ typedef struct {
     uint16_t sector_size;
 } FuriHalSdInfo;
 
+/** Whether the board takes an SD card at all. Without a slot /ext lives in the
+ * internal flash, and nothing may ask the user to insert a card. */
+bool furi_hal_sd_has_slot(void);
+
 /** Initialize SD card presence detection */
 void furi_hal_sd_presence_init(void);
 

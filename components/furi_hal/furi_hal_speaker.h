@@ -66,6 +66,10 @@ void furi_hal_speaker_set_volume(float volume);
  */
 void furi_hal_speaker_stop(void);
 
+/** Amplifier of boards that can switch it off. Acquire and release do this; only
+ * code that drives the I2S pins by itself has to call it. */
+void furi_hal_speaker_amplifier(bool on);
+
 /** Play caller-supplied PCM instead of a generated tone.
  *
  * Samples are mono 16-bit at the speaker's own rate (44100 Hz); they are

@@ -14,6 +14,8 @@ const START_STREAM = 20;
 const SCREEN_FRAME = 22;
 const SEND_INPUT = 23;
 const INFO = 28;
+const DEVICE_INFO = 32;
+const POWER_INFO = 44;
 
 const ERRORS: Record<number, string> = {
   3: "The device is busy. Close the app that runs on it.",
@@ -302,6 +304,17 @@ export class Device {
       if (e instanceof DeviceError && e.code === NOT_EXIST) return null;
       throw e;
     }
+  }
+
+  /** What the device says about itself, or about its battery. */
+  async info(power = false): Promise<Record<string, string>> {
+    const all: Record<string, string> = {};
+    for (const part of await this.request(power ? POWER_INFO : DEVICE_INFO, [new Uint8Array(0)])) {
+      const pair = ["", ""];
+      for (const [field, value] of fields(part)) if (typeof value !== "number") pair[field - 1] = new TextDecoder().decode(value);
+      all[pair[0]] = pair[1];
+    }
+    return all;
   }
 
   async freeSpace() {

@@ -1,6 +1,7 @@
 #include "gui_i.h"
 #include <assets_icons.h>
 #include <momentum/settings.h>
+#include <core/message_queue_i.h>
 
 #define TAG "GuiSrv"
 
@@ -270,6 +271,15 @@ static void gui_redraw(Gui* gui) {
 
     do {
         if(gui->direct_draw) break;
+
+        /* Status bar icons come up seconds before the desktop. Drawing them
+         * alone would wipe the boot picture and leave an empty screen. */
+        if(!gui->has_content) {
+            gui->has_content = gui_view_port_find_enabled(gui->layers[GuiLayerDesktop]) ||
+                               gui_view_port_find_enabled(gui->layers[GuiLayerWindow]) ||
+                               gui_view_port_find_enabled(gui->layers[GuiLayerFullscreen]);
+            if(!gui->has_content) break;
+        }
 
         canvas_reset(gui->canvas);
 
@@ -616,6 +626,7 @@ Gui* gui_alloc(void) {
 
 int32_t gui_srv(void* p) {
     UNUSED(p);
+    furi_message_queue_set_gui_thread(furi_thread_get_current_id());
     Gui* gui = gui_alloc();
 
     furi_record_create(RECORD_GUI, gui);

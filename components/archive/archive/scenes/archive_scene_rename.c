@@ -21,6 +21,13 @@ void archive_scene_rename_on_enter(void* context) {
 
     TextInput* text_input = archive->text_input;
     ArchiveFile_t* current = archive_get_current_file(archive->browser);
+    if(!current) {
+        /* The list was reloaded meanwhile and is empty. Back leaves. */
+        widget_add_string_element(
+            archive->widget, 64, 32, AlignCenter, AlignCenter, FontPrimary, "File not found");
+        view_dispatcher_switch_to_view(archive->view_dispatcher, ArchiveViewWidget);
+        return;
+    }
 
     FuriString* path_name = furi_string_alloc();
     FuriString* path_folder = furi_string_alloc();
@@ -75,6 +82,7 @@ bool archive_scene_rename_on_event(void* context, SceneManagerEvent event) {
         if(event.event == SCENE_RENAME_CUSTOM_EVENT) {
             const char* path_src = archive_get_name(archive->browser);
             ArchiveFile_t* file = archive_get_current_file(archive->browser);
+            if(!file) return scene_manager_previous_scene(archive->scene_manager);
 
             FuriString* path_dst;
 
@@ -124,4 +132,5 @@ bool archive_scene_rename_on_event(void* context, SceneManagerEvent event) {
 void archive_scene_rename_on_exit(void* context) {
     ArchiveApp* archive = context;
     text_input_reset(archive->text_input);
+    widget_reset(archive->widget);
 }

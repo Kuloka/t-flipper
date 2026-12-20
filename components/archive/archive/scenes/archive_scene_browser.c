@@ -131,6 +131,26 @@ bool archive_scene_browser_on_event(void* context, SceneManagerEvent event) {
     bool favorites = archive_get_tab(browser) == ArchiveTabFavorites;
     bool consumed = false;
 
+    if(event.type == SceneManagerEventTypeCustom && !selected) {
+        /* The list changed between the key and now: these need a file. */
+        switch(event.event) {
+        case ArchiveBrowserEventFileMenuRun:
+        case ArchiveBrowserEventFileMenuPin:
+        case ArchiveBrowserEventFileMenuRename:
+        case ArchiveBrowserEventFileMenuCut:
+        case ArchiveBrowserEventFileMenuCopy:
+        case ArchiveBrowserEventFileMenuInfo:
+        case ArchiveBrowserEventFileMenuShow:
+        case ArchiveBrowserEventFileMenuDelete:
+        case ArchiveBrowserEventEnterDir:
+        case ArchiveBrowserEventEnterFavMove:
+            archive_show_file_menu(browser, false);
+            return true;
+        default:
+            break;
+        }
+    }
+
     if(event.type == SceneManagerEventTypeCustom) {
         switch(event.event) {
         case ArchiveBrowserEventFileMenuOpen:

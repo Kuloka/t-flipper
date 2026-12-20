@@ -15,6 +15,15 @@ void archive_scene_info_on_enter(void* context) {
     furi_assert(context);
     ArchiveApp* instance = context;
 
+    ArchiveFile_t* current = archive_get_current_file(instance->browser);
+    if(!current) {
+        /* The list was reloaded meanwhile and is empty. Back leaves. */
+        widget_add_string_element(
+            instance->widget, 64, 32, AlignCenter, AlignCenter, FontPrimary, "File not found");
+        view_dispatcher_switch_to_view(instance->view_dispatcher, ArchiveViewWidget);
+        return;
+    }
+
     widget_add_button_element(
         instance->widget, GuiButtonTypeLeft, "Back", archive_scene_info_widget_callback, instance);
 
@@ -25,7 +34,6 @@ void archive_scene_info_on_enter(void* context) {
     dirname = furi_string_alloc();
     str_size = furi_string_alloc();
 
-    ArchiveFile_t* current = archive_get_current_file(instance->browser);
     char file_info_message[128];
     Storage* fs_api = furi_record_open(RECORD_STORAGE);
 

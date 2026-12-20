@@ -1,4 +1,5 @@
 import { ESPLoader, Transport, ESPRESSIF_VID, USB_JTAG_SERIAL_PID } from "esptool-js";
+import { BOARD_CONFIG_OFFSET } from "./boardConfig";
 import type { DeviceInfo, FlashFile, LogEntry, LogLevel } from "../types";
 
 type Listener = (entry: LogEntry) => void;
@@ -29,6 +30,7 @@ const PORT_FILTERS = [
 /** Where the firmware image starts (0x10000 holds the OTA data). */
 const APP_OFFSET = 0x20000;
 const APP_DESC_OFFSET = 32;
+const TABLE_OFFSET = 0x8000;
 
 const COMPATIBLE_CHIPS = ["ESP32-S3"];
 
@@ -65,6 +67,8 @@ export class FlasherService {
   private transport: Transport | null = null;
   private loader: ESPLoader | null = null;
   private connecting = false;
+  /** What the last connection found. */
+  info: DeviceInfo | null = null;
   private logListeners = new Set<Listener>();
   private stateListeners = new Set<StateListener>();
   private logBuffer: LogEntry[] = [];
@@ -233,7 +237,8 @@ export class FlasherService {
       } catch {
         /* keep 0 */
       }
-      const flashSizeBytes = 16 * 1024 * 1024; // all supported boards have 16 MB
+      // The third byte of the JEDEC id is the size as a power of two.
+      const flashSizeBytes = flashId ? 2 ** ((flashId >> 16) & 0xff) : 0;
       this.log("info", `MAC: ${mac} · Flash ID: 0x${flashId.toString(16)}`);
 
       // Read installed firmware descriptor from the app partition
@@ -260,9 +265,12 @@ export class FlasherService {
         );
       }
 
+      const board = await this.identify(loader, installedProject, flashSizeBytes);
+      this.log("info", `Flash: ${flashSizeBytes / 1048576} MB. Board: ${board ?? "not known"}`);
+
       this.setState("connected");
       this.log("success", "Device connected and ready to flash.");
-      return {
+      return (this.info = {
         chipName,
         chipDescription: description,
         mac,
@@ -272,11 +280,36 @@ export class FlasherService {
         installedVersion,
         portLabel,
         compatible,
-      };
+        board,
+      });
     } catch (e) {
       await this.cleanup();
       this.setState("disconnected");
       throw e;
+    }
+  }
+
+  /**
+   * The chip is the same on every board, so the board is told by what is in its
+   * flash: each firmware of ours has its own partition table. Only the StickS3
+   * has 8 MB.
+   */
+  private async identify(loader: ESPLoader, project: string | null, flashSize: number): Promise<string | null> {
+    if (flashSize === 8 * 1024 * 1024) return "m5stick-s3";
+    if (project !== "furi_esp32") return null;
+    try {
+      const table = await loader.readFlash(TABLE_OFFSET, 0xc00);
+      const view = new DataView(table.buffer, table.byteOffset, table.byteLength);
+      let own = false;
+      for (let at = 0; at + 32 <= table.length && view.getUint16(at, true) === 0x50aa; at += 32) {
+        const name = new TextDecoder().decode(table.subarray(at + 12, at + 28)).replace(/\0.*$/, "");
+        if (name === "storage") own = true;
+      }
+      if (!own) return "t-embed-cc1101";
+      const record = await loader.readFlash(Number(BOARD_CONFIG_OFFSET), 16);
+      return new TextDecoder().decode(record.subarray(0, 4)) === "TFSC" ? "custom" : "t-display-s3";
+    } catch {
+      return null;
     }
   }
 
@@ -286,7 +319,7 @@ export class FlasherService {
    */
   async flash(
     files: { file: FlashFile; data: Uint8Array }[],
-    opts: { eraseAll: boolean; baudrate: number; onProgress: (fileIndex: number, written: number, total: number) => void },
+    opts: { eraseAll: boolean; baudrate: number; flashMB: 8 | 16; onProgress: (fileIndex: number, written: number, total: number) => void },
   ): Promise<void> {
     if (!this.loader || !this.transport) throw new Error("No active connection");
     const loader = this.loader;
@@ -304,12 +337,12 @@ export class FlasherService {
       this.log("info", `Image ${f.file.name} -> offset ${f.file.offset} (${f.data.length} bytes)`);
     }
 
-    this.log("info", `Writing ${fileArray.length} images to flash (DIO, 80MHz, 16MB)…`);
+    this.log("info", `Writing ${fileArray.length} images to flash (DIO, 80MHz, ${opts.flashMB}MB)…`);
     await loader.writeFlash({
       fileArray,
       flashMode: "dio",
       flashFreq: "80m",
-      flashSize: "16MB",
+      flashSize: `${opts.flashMB}MB`,
       eraseAll: opts.eraseAll,
       compress: true,
       reportProgress: (fileIndex, written, total) => opts.onProgress(fileIndex, written, total),

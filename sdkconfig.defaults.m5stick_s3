@@ -1,0 +1,20 @@
+# Applied on top of the repository's sdkconfig for the M5Stack StickS3:
+#   idf.py -B build_m5stick_s3 -DFLIPPER_BOARD=m5stick_s3 \
+#     -DSDKCONFIG=build_m5stick_s3/sdkconfig \
+#     "-DSDKCONFIG_DEFAULTS=sdkconfig;sdkconfig.defaults.m5stick_s3" build
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_m5stick_s3_8mb.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions_m5stick_s3_8mb.csv"
+# No second firmware slot, so no multiboot layout, rollback or key to hold.
+# GPIO6, the recovery key of the T-Embed, is on the Hat2 socket here.
+# CONFIG_MOMENTUM_MULTIBOOT is not set
+# The logo in the bootloader is wired for the T-Embed panel.
+# CONFIG_MOMENTUM_BOOT_LOGO is not set
+# CONFIG_BOOTLOADER_FACTORY_RESET is not set
+# CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE is not set
+# Files live in the same flash as the code. Running the code from PSRAM keeps it
+# going while a file is written.
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
+CONFIG_SPIRAM_RODATA=y
+CONFIG_WL_SECTOR_SIZE_4096=y
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y

@@ -16,9 +16,9 @@ if(NOT DEFINED FLIPPER_BOARD)
 endif()
 
 if(NOT CMAKE_BUILD_EARLY_EXPANSION AND
-   NOT FLIPPER_BOARD MATCHES "^lilygo_t_(embed_cc1101|display_s3)$")
+   NOT FLIPPER_BOARD MATCHES "^(lilygo_t_(embed_cc1101|display_s3)|m5stick_s3)$")
     message(FATAL_ERROR
-        "FLIPPER_BOARD must be lilygo_t_embed_cc1101 or lilygo_t_display_s3")
+        "FLIPPER_BOARD must be lilygo_t_embed_cc1101, lilygo_t_display_s3 or m5stick_s3")
 endif()
 
 set(ENV{FLIPPER_BOARD} "${FLIPPER_BOARD}")

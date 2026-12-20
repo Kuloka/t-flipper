@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <furi.h>
 #include <furi_hal.h>
+#include <furi_hal_sd.h>
 #include <dolphin/dolphin.h>
 #include <power/power_service/power.h>
 #include <storage/storage.h>
@@ -269,7 +270,9 @@ static bool animation_manager_check_blocking(AnimationManager* animation_manager
     Storage* storage = furi_record_open(RECORD_STORAGE);
     FS_Error sd_status = storage_sd_status(storage);
 
-    if(sd_status == FSE_INTERNAL) {
+    if(!furi_hal_sd_has_slot()) {
+        /* Storage is part of the board: no card to insert, swap or fill. */
+    } else if(sd_status == FSE_INTERNAL) {
         if(!animation_manager->blocking_shown_sd_bad) {
             blocking_animation = animation_storage_find_animation(BAD_SD_ANIMATION_NAME);
             furi_assert(blocking_animation);
@@ -417,7 +420,7 @@ static bool animation_manager_is_valid_idle_animation_relaxed(
         FS_Error sd_status = storage_sd_status(storage);
         furi_record_close(RECORD_STORAGE);
 
-        result = (sd_status == FSE_NOT_READY);
+        result = furi_hal_sd_has_slot() && sd_status == FSE_NOT_READY;
     }
     if(!momentum_settings.unlock_anims) {
         if((stats->butthurt < info->min_butthurt) || (stats->butthurt > info->max_butthurt)) {

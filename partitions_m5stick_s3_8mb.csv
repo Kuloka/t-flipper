@@ -1,0 +1,7 @@
+# M5Stack StickS3: one firmware slot, the rest of the 8 MB holds the files that
+# other boards keep on an SD card.
+nvs,data,nvs,0x9000,0x6000,
+phy_init,data,phy,0xf000,0x1000,
+otadata,data,ota,0x10000,0x2000,
+factory,app,factory,0x20000,0x400000,
+storage,data,fat,0x420000,0x3e0000,

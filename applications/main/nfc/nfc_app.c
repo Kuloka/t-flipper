@@ -3,6 +3,7 @@
 #include "helpers/protocol_support/nfc_protocol_support.h"
 #include "chameleon/chameleon.h"
 
+#include <board.h>
 #include <dolphin/dolphin.h>
 #include <loader/firmware_api/firmware_api.h>
 
@@ -494,9 +495,18 @@ static bool nfc_is_hal_ready(void) {
         // No connection to the chip, show an error screen
         DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
         DialogMessage* message = dialog_message_alloc();
-        dialog_message_set_header(message, "Error: NFC Chip Failed", 64, 0, AlignCenter, AlignTop);
+        dialog_message_set_header(message, "No NFC Reader", 64, 0, AlignCenter, AlignTop);
         dialog_message_set_text(
-            message, "Send error photo via\nsupport.flipper.net", 0, 63, AlignLeft, AlignBottom);
+            message,
+#if BOARD_NFC_EXTERNAL_ONLY
+            "Connect a PN532 module\nand open NFC again",
+#else
+            "The chip does not answer.\nRestart the device",
+#endif
+            64,
+            34,
+            AlignCenter,
+            AlignCenter);
         //dialog_message_set_icon(message, &I_err_09, 128 - 25, 64 - 25);
         dialog_message_show(dialogs, message);
         dialog_message_free(message);

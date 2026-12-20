@@ -133,21 +133,26 @@ void* view_get_model(View* view) {
     return view->model;
 }
 
+/* Another thread may detach the view meanwhile: it clears the callback, then the
+ * context. Read them once, in the opposite order, so a live callback never gets
+ * a cleared context. */
+static void view_call_update(View* view) {
+    void* context = *(void* volatile*)&view->update_callback_context;
+    ViewUpdateCallback callback = *(volatile ViewUpdateCallback*)&view->update_callback;
+    if(callback) callback(view, context);
+}
+
 void view_commit_model(View* view, bool update) {
     furi_check(view);
     view_unlock_model(view);
-    if(update && view->update_callback) {
-        view->update_callback(view, view->update_callback_context);
-    }
+    if(update) view_call_update(view);
 }
 
 void view_icon_animation_callback(IconAnimation* instance, void* context) {
     UNUSED(instance);
     furi_check(context);
     View* view = context;
-    if(view->update_callback) {
-        view->update_callback(view, view->update_callback_context);
-    }
+    view_call_update(view);
 }
 
 void view_unlock_model(View* view) {

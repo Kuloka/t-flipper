@@ -1,6 +1,6 @@
 // The one screen everything on the page shows: the demo, or a real device.
 import { device } from "../services/device";
-import { Demo, type Key } from "./demo";
+import { Demo, type Key, type Screen } from "./demo";
 
 const IDLE_MS = 25000;
 // Until someone takes over, the demo walks through the menu by itself.
@@ -31,6 +31,12 @@ class Console {
   press(key: Key) {
     this.touched = performance.now();
     this.send(key);
+  }
+  /** Starts an app of the demo. A real device goes on with what it does. */
+  open(screen: Screen) {
+    this.touched = performance.now();
+    this.demo.open(screen);
+    this.listeners.forEach((l) => l("ok"));
   }
   private send(key: Key) {
     if (device.px) device.key(key);

@@ -1,15 +1,20 @@
 #include "font_info.h"
 #include <furi/core/check.h>
+#include <stdlib.h>
+#include <string.h>
 
 FontInfo* totp_font_info_alloc() {
     FontInfo* font_info = malloc(sizeof(FontInfo));
     furi_check(font_info != NULL);
-    font_info->data = NULL;
-    font_info->char_info = NULL;
-    // ESP32 port: heap is NOT zero-initialized (unlike STM32). Without this,
-    // 'name' holds garbage and totp_font_info_free() does free(garbage) ->
-    // heap corruption. STM32's zeroed heap masked this upstream bug.
-    font_info->name = NULL;
+    // An empty font (no characters in 1..0) until one is loaded. The fonts are
+    // files: without them the scenes used to read char_info[0] through NULL.
+    memset(font_info, 0, sizeof(FontInfo));
+    font_info->start_char = 1;
+    font_info->end_char = 0;
+    font_info->data = calloc(1, 1);
+    font_info->char_info = calloc(1, sizeof(FontCharInfo));
+    font_info->name = strdup("No font files");
+    furi_check(font_info->data && font_info->char_info && font_info->name);
     return font_info;
 }
 

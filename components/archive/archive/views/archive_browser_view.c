@@ -98,13 +98,23 @@ static void contex_menu_filemanager_init(ArchiveBrowserViewModel* model) {
 }
 
 static void render_item_menu(Canvas* canvas, ArchiveBrowserViewModel* model) {
-    if(menu_array_size(model->context_menu) == 0) {
+    const size_t selected_idx = model->item_idx - model->array_offset;
+    if(menu_array_size(model->context_menu) == 0 && model->item_cnt == 0) {
+        /* An empty folder: no file to act on, only Paste and NewDir. */
+        model->menu_file_manage = true;
+        model->menu_can_switch = false;
+        contex_menu_filemanager_init(model);
+    } else if(
+        menu_array_size(model->context_menu) == 0 &&
+        selected_idx >= files_array_size(model->files)) {
+        return; /* that part of the list is still loading, the next frame has it */
+    } else if(menu_array_size(model->context_menu) == 0) {
         // Context menu is empty, init array
         const char* item_pin = "Pin";
 
         // Need init context menu
         ArchiveFile_t* selected =
-            files_array_get(model->files, model->item_idx - model->array_offset);
+            files_array_get(model->files, selected_idx);
 
         if((selected->fav) || (model->tab_idx == ArchiveTabFavorites)) {
             item_pin = "Unpin";
@@ -540,7 +550,8 @@ static inline void
             browser->view,
             ArchiveBrowserViewModel * model,
             {
-                size_t size_menu = menu_array_size(model->context_menu);
+                /* 0 until the menu was drawn once */
+                size_t size_menu = MAX(menu_array_size(model->context_menu), 1U);
                 if(event->key == InputKeyUp || event->key == InputKeyLeft) {
                     model->menu_idx = ((model->menu_idx - 1) + size_menu) % size_menu;
                 } else {
@@ -565,17 +576,17 @@ static inline void
                 true);
             return;
         }
-        uint32_t idx;
+        uint32_t idx = 0;
+        bool found = false;
         with_view_model(
             browser->view,
             ArchiveBrowserViewModel * model,
             {
-                ArchiveContextMenuItem_t* current =
-                    menu_array_get(model->context_menu, model->menu_idx);
-                idx = current->event;
+                found = (size_t)model->menu_idx < menu_array_size(model->context_menu);
+                if(found) idx = menu_array_get(model->context_menu, model->menu_idx)->event;
             },
             false);
-        browser->callback(idx, browser->context);
+        if(found) browser->callback(idx, browser->context);
     } else if(event->key == InputKeyBack) {
         browser->callback(ArchiveBrowserEventFileMenuClose, browser->context);
     }

@@ -17,6 +17,15 @@ void archive_scene_delete_on_enter(void* context) {
     furi_assert(context);
     ArchiveApp* app = (ArchiveApp*)context;
 
+    ArchiveFile_t* current = archive_get_current_file(app->browser);
+    if(!current) {
+        /* The list was reloaded meanwhile and is empty. Back leaves. */
+        widget_add_string_element(
+            app->widget, 64, 32, AlignCenter, AlignCenter, FontPrimary, "File not found");
+        view_dispatcher_switch_to_view(app->view_dispatcher, ArchiveViewWidget);
+        return;
+    }
+
     widget_add_button_element(
         app->widget, GuiButtonTypeLeft, "Cancel", archive_scene_delete_widget_callback, app);
     widget_add_button_element(
@@ -24,8 +33,6 @@ void archive_scene_delete_on_enter(void* context) {
 
     FuriString* filename;
     filename = furi_string_alloc();
-
-    ArchiveFile_t* current = archive_get_current_file(app->browser);
 
     FuriString* filename_no_ext = furi_string_alloc();
     path_extract_filename(current->path, filename_no_ext, true);
@@ -53,7 +60,7 @@ bool archive_scene_delete_on_event(void* context, SceneManagerEvent event) {
     const char* name = archive_get_name(browser);
 
     if(event.type == SceneManagerEventTypeCustom) {
-        if(event.event == GuiButtonTypeRight) {
+        if(event.event == GuiButtonTypeRight && selected) {
             // Show loading popup on delete
             view_dispatcher_switch_to_view(app->view_dispatcher, ArchiveViewStack);
             archive_show_loading_popup(app, true);

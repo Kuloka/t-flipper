@@ -1,4 +1,4 @@
-#include "message_queue.h"
+#include "message_queue_i.h"
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -67,9 +67,21 @@ void furi_message_queue_free(FuriMessageQueue* instance) {
     free(instance);
 }
 
+#define GUI_THREAD_MAX_WAIT_MS 1000
+
+static FuriThreadId gui_thread = NULL;
+
+void furi_message_queue_set_gui_thread(FuriThreadId thread_id) {
+    gui_thread = thread_id;
+}
+
 FuriStatus
     furi_message_queue_put(FuriMessageQueue* instance, const void* msg_ptr, uint32_t timeout) {
     furi_check(instance);
+    if(timeout == FuriWaitForever && gui_thread && !furi_kernel_is_irq_or_masked() &&
+       furi_thread_get_current_id() == gui_thread) {
+        timeout = furi_ms_to_ticks(GUI_THREAD_MAX_WAIT_MS);
+    }
 
     QueueHandle_t hQueue = (QueueHandle_t)instance;
     FuriStatus stat;

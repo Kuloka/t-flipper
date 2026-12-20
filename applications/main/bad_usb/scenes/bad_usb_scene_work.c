@@ -92,5 +92,12 @@ void bad_usb_scene_work_on_enter(void* context) {
 }
 
 void bad_usb_scene_work_on_exit(void* context) {
-    UNUSED(context);
+    BadUsbApp* app = context;
+
+    // The worker keeps the script open. The preview behind this scene opens the same
+    // file and would wait forever for it to be closed.
+    if(app->bad_usb_script) {
+        bad_usb_script_close(app->bad_usb_script);
+        app->bad_usb_script = NULL;
+    }
 }

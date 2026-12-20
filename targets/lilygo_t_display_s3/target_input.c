@@ -137,6 +137,7 @@ static void key_follow(EmitContext* ctx, InputKey key, bool down, uint32_t now) 
     }
 }
 
+#if BOARD_TOUCH_PROBE
 /* ---- touch: CST816 of the T-Display S3 Touch ---- */
 
 #define TOUCH_PORT  I2C_NUM_1
@@ -222,6 +223,8 @@ static void touch_poll(EmitContext* ctx, uint32_t now) {
     for(InputKey key = 0; key < InputKeyMAX; key++) key_follow(ctx, key, key == touch_key, now);
 }
 
+#endif
+
 /* ---- target API ---- */
 
 bool input_is_two_buttons(void) {
@@ -256,7 +259,9 @@ void target_input_init(void) {
     const esp_err_t err = gpio_config(&config);
     if(err != ESP_OK) FURI_LOG_E(TAG, "GPIO config failed: %s", esp_err_to_name(err));
 
+#if BOARD_TOUCH_PROBE
     if(!furi_hal_screen_is_custom()) touch_init();
+#endif
 }
 
 void target_input_poll(FuriPubSub* pubsub, uint32_t* sequence_counter) {
@@ -271,7 +276,9 @@ void target_input_poll(FuriPubSub* pubsub, uint32_t* sequence_counter) {
             hint_on = false;
             furi_hal_display_set_hint(FuriHalDisplayHintNone);
         }
+#if BOARD_TOUCH_PROBE
         if(touch_found) touch_poll(&ctx, now);
+#endif
         return;
     }
 

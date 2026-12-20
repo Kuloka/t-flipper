@@ -55,6 +55,10 @@ void view_dispatcher_free(ViewDispatcher* view_dispatcher) {
     furi_check(!ViewDict_size(view_dispatcher->views));
 
     ViewDict_clear(view_dispatcher->views);
+    /* A timer callback (menu scroll, icon animation) may have been preempted
+     * inside view_dispatcher_update(). The views are detached by now, so once
+     * the timer thread is past it nothing else can reach the view port. */
+    furi_timer_flush();
     // Free ViewPort
     view_port_free(view_dispatcher->view_port);
     // Free internal queue
@@ -125,8 +129,16 @@ void view_dispatcher_run(ViewDispatcher* view_dispatcher) {
 
     // Wait till all input events delivered
     InputEvent input;
+    const uint32_t drain_start = furi_get_tick();
     while(view_dispatcher->ongoing_input) {
-        furi_message_queue_get(view_dispatcher->input_queue, &input, FuriWaitForever);
+        /* A release may have been dropped with the queue full. Other keys keep
+         * coming, so without a limit the app would stay open forever. */
+        if(furi_get_tick() - drain_start >= furi_ms_to_ticks(1000) ||
+           furi_message_queue_get(
+               view_dispatcher->input_queue, &input, furi_ms_to_ticks(1000)) != FuriStatusOk) {
+            view_dispatcher->ongoing_input = 0;
+            break;
+        }
         uint8_t key_bit = (1 << input.key);
         if(input.type == InputTypePress) {
             view_dispatcher->ongoing_input |= key_bit;
@@ -251,6 +263,12 @@ void view_dispatcher_input_callback(InputEvent* event, void* context) {
      * input; dropping excess repeat/edge events is safer than freezing every
      * application and status viewport. */
     if(furi_message_queue_put(view_dispatcher->input_queue, event, 0) != FuriStatusOk) {
+        /* Except a release: the key would count as held and no view would get
+         * input again. view_dispatcher_handle_input() makes up for it. */
+        if(event->type == InputTypeRelease) {
+            __atomic_fetch_or(
+                &view_dispatcher->lost_releases, (uint8_t)(1 << event->key), __ATOMIC_RELAXED);
+        }
         static uint32_t dropped_input_events = 0;
         if((++dropped_input_events & 0x0FU) == 1U) {
             FURI_LOG_W(TAG, "Input queue full; dropped %lu event(s)", dropped_input_events);
@@ -259,6 +277,18 @@ void view_dispatcher_input_callback(InputEvent* event, void* context) {
 }
 
 void view_dispatcher_handle_input(ViewDispatcher* view_dispatcher, InputEvent* event) {
+    uint8_t lost = __atomic_exchange_n(&view_dispatcher->lost_releases, 0, __ATOMIC_RELAXED);
+    lost &= view_dispatcher->ongoing_input;
+    for(uint8_t key = 0; lost; key++, lost >>= 1) {
+        if(!(lost & 1)) continue;
+        InputEvent release = {
+            .sequence_source = INPUT_SEQUENCE_SOURCE_HARDWARE,
+            .key = key,
+            .type = InputTypeRelease,
+        };
+        view_dispatcher_handle_input(view_dispatcher, &release);
+    }
+
     // Check input complementarity
     uint8_t key_bit = (1 << event->key);
     if(event->type == InputTypePress) {

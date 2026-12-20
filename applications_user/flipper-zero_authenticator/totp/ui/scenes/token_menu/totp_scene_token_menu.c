@@ -16,7 +16,7 @@
 typedef enum { AddNewToken, DeleteToken, AppSettings } Control;
 
 typedef struct {
-    Control selected_control;
+    uint8_t selected_control; /* a Control, rolled as one byte */
 } SceneState;
 
 void totp_scene_token_menu_activate(PluginState* plugin_state) {

@@ -142,6 +142,10 @@ void furi_hal_sd_presence_init(void) {
     fatfs_init();
 }
 
+bool furi_hal_sd_has_slot(void) {
+    return false;
+}
+
 bool furi_hal_sd_is_present(void) {
     return true;
 }

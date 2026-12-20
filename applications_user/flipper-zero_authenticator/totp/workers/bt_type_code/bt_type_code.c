@@ -167,7 +167,11 @@ TotpBtTypeCodeWorkerContext*
     BleProfileHidParams ble_params = {
         .device_name_prefix = device_prefix, .mac_xor = final_mac_xor};
     context->ble_hid_profile = bt_profile_start(context->bt, ble_profile_hid, &ble_params);
-    furi_check(context->ble_hid_profile);
+    if(!context->ble_hid_profile) {
+        // Bluetooth is off or did not start: no code is typed then
+        FURI_LOG_E(LOGGING_TAG, "BLE keyboard did not start");
+        return context;
+    }
 
     furi_hal_bt_start_advertising();
 

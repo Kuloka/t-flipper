@@ -79,7 +79,8 @@
 #define BOARD_PIN_SD_CS         UINT16_MAX
 #define BOARD_PIN_SD_MISO       UINT16_MAX
 
-/* ---- Touch: not used, the buttons work on both versions ---- */
+/* ---- Touch: probed by target_input.c, the buttons work on both versions ---- */
+#define BOARD_TOUCH_PROBE       1
 #define BOARD_PIN_TOUCH_SCL     UINT16_MAX
 #define BOARD_PIN_TOUCH_SDA     UINT16_MAX
 #define BOARD_PIN_TOUCH_RST     UINT16_MAX

@@ -5,6 +5,7 @@
 #include "storage/storage_glue.h"
 #include "storages/storage_ext.h"
 #include <assets_icons.h>
+#include <furi_hal_sd.h>
 
 #define STORAGE_TICK 1000
 
@@ -48,7 +49,7 @@ Storage* storage_app_alloc(void) {
     app->sd_gui.view_port = view_port_alloc();
     view_port_set_width(app->sd_gui.view_port, icon_get_width(ICON_SD_MOUNTED));
     view_port_draw_callback_set(app->sd_gui.view_port, storage_app_sd_icon_draw_callback, app);
-    view_port_enabled_set(app->sd_gui.view_port, app->sd_gui.enabled);
+    view_port_enabled_set(app->sd_gui.view_port, app->sd_gui.enabled && furi_hal_sd_has_slot());
 
     Gui* gui = furi_record_open(RECORD_GUI);
     gui_add_view_port(gui, app->sd_gui.view_port, GuiLayerStatusBarLeft);
@@ -83,7 +84,7 @@ void storage_tick(Storage* app) {
         app->storage[ST_EXT].status == StorageStatusErrorInternal) &&
        app->sd_gui.enabled == false) {
         app->sd_gui.enabled = true;
-        view_port_enabled_set(app->sd_gui.view_port, true);
+        view_port_enabled_set(app->sd_gui.view_port, furi_hal_sd_has_slot());
 
         if(app->storage[ST_EXT].status == StorageStatusOK) {
             FURI_LOG_I(TAG, "SD card mount");

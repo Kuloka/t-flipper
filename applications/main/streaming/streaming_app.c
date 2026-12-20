@@ -102,6 +102,7 @@ static void streaming_app_free(StreamingApp* app) {
     popup_free(app->popup);
     loading_free(app->loading);
     player_view_free(app->player_view);
+    wlan_lan_view_free(app->view_lan);
 
     view_dispatcher_free(app->view_dispatcher);
     scene_manager_free(app->scene_manager);

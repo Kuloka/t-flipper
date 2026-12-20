@@ -10,6 +10,7 @@
 #include <storage/storage.h>
 #include <toolbox/path.h>
 #include <dialogs/dialogs.h>
+#include <notification/notification_messages.h>
 
 extern const ElfApiInterface* const firmware_api_interface;
 
@@ -232,7 +233,10 @@ static Loader* loader_alloc(void) {
     Loader* loader = malloc(sizeof(Loader));
     memset(loader, 0, sizeof(Loader));
     loader->pubsub = furi_pubsub_alloc();
-    loader->queue = furi_message_queue_alloc(1, sizeof(LoaderMessage));
+    /* Room for more than one: the desktop posts here too, and while the loader
+     * waits for the desktop nobody empties the queue. With a single slot taken
+     * both waited for each other forever. */
+    loader->queue = furi_message_queue_alloc(16, sizeof(LoaderMessage));
     loader->gui = furi_record_open(RECORD_GUI);
     loader->view_holder = view_holder_alloc();
     loader->loading = loading_alloc();
@@ -604,6 +608,12 @@ static void loader_do_app_closed(Loader* loader) {
     }
 
     if(loader->app.fap) {
+        /* Notifications are queued as pointers, often into the app itself. Let
+         * the service get past them before that memory goes away. */
+        NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
+        notification_internal_message_block(notification, &sequence_empty);
+        furi_record_close(RECORD_NOTIFICATION);
+
         flipper_application_free(loader->app.fap);
         loader->app.fap = NULL;
     } else {

@@ -1,5 +1,6 @@
 #include <furi.h>
 #include <furi_hal.h>
+#include <furi_hal_sd.h>
 #include <applications.h>
 #include <assets_icons.h>
 #include <desktop/desktop.h>
@@ -1395,7 +1396,7 @@ static uint32_t momentum_settings_back_to_list(void* context) {
 static void momentum_settings_lock_if_storage_unavailable(
     const MomentumSettingsApp* app,
     VariableItem* item) {
-    if(!app->sd_ready) variable_item_set_locked(item, true, "SD card required");
+    if(!app->sd_ready) variable_item_set_locked(item, true, furi_hal_sd_has_slot() ? "SD card required" : "Storage not ready");
 }
 
 static void momentum_settings_add_bool_item(
@@ -1864,7 +1865,7 @@ static void momentum_settings_show_page(
         item = variable_item_list_add(
             app->variable_item_list, "Show Momentum Intro", 1, NULL, app);
         if(!app->sd_ready) {
-            variable_item_set_locked(item, true, "SD card required");
+            variable_item_set_locked(item, true, furi_hal_sd_has_slot() ? "SD card required" : "Storage not ready");
         }
     } else if(page == MomentumSettingsPageScreen) {
         variable_item_list_set_header(app->variable_item_list, "Screen");

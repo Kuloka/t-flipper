@@ -33,7 +33,8 @@ bool findmy_scene_main_on_event(void *context, SceneManagerEvent event)
             findmy_state_save(&app->state);
             if (!furi_hal_bt_extra_beacon_is_active())
             {
-                furi_check(furi_hal_bt_extra_beacon_start());
+                // Fails while Bluetooth is off: leave all the same
+                if(!furi_hal_bt_extra_beacon_start()) FURI_LOG_W("FindMy", "beacon not started");
             }
             view_dispatcher_stop(app->view_dispatcher);
             break;
@@ -51,7 +52,7 @@ bool findmy_scene_main_on_event(void *context, SceneManagerEvent event)
             findmy_state_save(&app->state);
             if (furi_hal_bt_extra_beacon_is_active())
             {
-                furi_check(furi_hal_bt_extra_beacon_stop());
+                furi_hal_bt_extra_beacon_stop();
             }
             break;
         default:
