@@ -1,0 +1,25 @@
+name: Something does not work
+description: A crash, a freeze or a thing that behaves wrong
+labels: [bug]
+body:
+  - type: dropdown
+    attributes:
+      label: Board
+      options: [T-Embed CC1101, T-Display S3, T-Display S3 Touch, M5Stack StickS3, Another ESP32-S3]
+    validations: {required: true}
+  - type: input
+    attributes:
+      label: Version
+      description: Settings > About, or the corner of the boot screen
+      placeholder: 2.4.0-own.12
+    validations: {required: true}
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you pressed, what you expected and what you saw. A photo helps.
+    validations: {required: true}
+  - type: textarea
+    attributes:
+      label: crash_log.txt
+      description: If the device said that it crashed, paste the file here.
+      render: text

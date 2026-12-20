@@ -1,0 +1,13 @@
+name: It works on my board
+description: Also useful, most boards have been tried by very few people
+body:
+  - type: input
+    attributes:
+      label: Board and version
+      placeholder: StickS3, 2.4.0-own.12
+    validations: {required: true}
+  - type: textarea
+    attributes:
+      label: What you tried
+      placeholder: Screen, buttons, sound, infrared, battery, qFlipper
+    validations: {required: true}

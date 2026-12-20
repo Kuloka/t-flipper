@@ -52,7 +52,14 @@ A build of [Momentum for T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_F
 
 <img src="docs/media/themes.gif" width="100%" alt="Mr. Robot, the capybara of Momentum and the spiked mask of Watch Dogs">
 
+<img src="docs/media/screens.png" width="100%" alt="Nine screens of the firmware: boot screen, desktop, menu, passport, Sub-GHz, achievements, settings, battery, BadUSB">
+
+[A 40 second walk through the menus](docs/media/demo.gif), recorded in the emulator.
+
 ## Install
+
+<img src="docs/media/install.gif" width="100%" alt="The install page: pick the board, press Install, the bar fills, done">
+
 
 You need Chrome or Edge on a computer and a USB data cable.
 
@@ -60,8 +67,10 @@ You need Chrome or Edge on a computer and a USB data cable.
 2. T-Embed: download `sdcard.zip` on the same page and unpack it into the root of a FAT32 card. The T-Display S3 and the StickS3 get their files together with the firmware.
 3. Open qFlipper. The device shows up by itself.
 
+The clip shows the real page with the writing sped up and no board attached.
+
 > [!NOTE]
-> Version 2.4.0-own.12 is new. It was tried on a T-Embed; the StickS3, home-made boards and the touch version of the T-Display S3 have not been tested on real hardware. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
+> Version 2.4.0-own.12 is new. It was tried on a T-Embed; the StickS3, home-made boards and the touch version of the T-Display S3 have not been tested on real hardware. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues/new/choose) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
 
 The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. The T-Display S3 and the StickS3 have no room for a second firmware and update from the site.
 
