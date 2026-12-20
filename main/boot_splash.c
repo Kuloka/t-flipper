@@ -65,6 +65,7 @@ void boot_splash_run(void) {
     boot_splash_select(
         screen == BootScreenMrRobot  ? SplashMrRobot :
         screen == BootScreenPicture ? SplashPicture :
+        screen == BootScreenChristmas ? SplashChristmas :
                                       SplashDolphin,
         picture);
 

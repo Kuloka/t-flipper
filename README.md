@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://kuloka.github.io/t-flipper/"><img src="https://img.shields.io/badge/Install_from_the_browser-ff8200?style=for-the-badge" alt="Install from the browser"></a>
-  <img src="https://img.shields.io/badge/version-2.4.0--own.11-0a0a0a?style=for-the-badge" alt="Version 2.4.0-own.11">
+  <img src="https://img.shields.io/badge/version-2.4.0--own.12-0a0a0a?style=for-the-badge" alt="Version 2.4.0-own.12">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-0a0a0a?style=for-the-badge" alt="GPLv3"></a>
 </p>
 
@@ -61,7 +61,7 @@ You need Chrome or Edge on a computer and a USB data cable.
 3. Open qFlipper. The device shows up by itself.
 
 > [!NOTE]
-> Version 2.4.0-own.11 is new and not tested on real hardware yet, the StickS3, home-made boards and the touch version of the T-Display S3 least of all. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
+> Version 2.4.0-own.12 is new. It was tried on a T-Embed; the StickS3, home-made boards and the touch version of the T-Display S3 have not been tested on real hardware. If something is off, [open an issue](https://github.com/Kuloka/t-flipper/issues) and attach `crash_log.txt` if there is one. Older versions are under Options on the site.
 
 The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. The T-Display S3 and the StickS3 have no room for a second firmware and update from the site.
 
@@ -74,7 +74,7 @@ The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. T
 - **Fixes.** Freezes, NFC recovery, the clock, asset pack loops, shutdown, the FindMy crash.
 - **Radios.** Wi-Fi and Bluetooth switch automatically, because both do not fit in memory.
 - **Infrared pins** can be chosen in the settings.
-- **Boot screen** in full colour: the dolphin, Mr. Robot or your own picture, in Settings > Desktop. On the T-Embed the bootloader draws the logo itself, so it is there as soon as the power is on.
+- **Boot screen** in full colour: the dolphin, Mr. Robot, Christmas or your own picture, in Settings > Desktop. On the T-Embed the bootloader draws the logo itself, so it is there as soon as the power is on.
 - **Live ring.** The LEDs of the T-Embed show the strength of a signal, a running light while NFC works, the charge, green and red for results.
 - **PC Deck.** The wheel is the volume of your computer, OK pauses. With [`t-flipper-pc`](site/public/t-flipper-pc.cmd) running on Windows the screen shows the track and the load of CPU, GPU and memory.
 - **Phone Screen.** Scan a QR code and use the device from a browser in the same Wi-Fi: its screen and its buttons. A new code every time, and the connection is not encrypted, so only in networks you trust.
@@ -121,6 +121,12 @@ The code of the original project for other boards is still here, but this build 
 <img src="docs/media/theme.gif" width="512" alt="Six animations of the MrRobot theme">
 
 Six desktop animations, 21 pictures and a terminal font. A fan-made theme: everything is drawn by [`tools/make_mrrobot_pack.py`](tools/make_mrrobot_pack.py), with no stills or logos from the show. It is in `sdcard.zip`, or [on its own](https://kuloka.github.io/t-flipper/releases/mrrobot-theme.zip) for the `asset_packs` folder of any Momentum device. Turn it on in Momentum > Interface > Graphics > Asset Pack.
+
+## Christmas theme
+
+<img src="docs/media/christmas.gif" width="512" alt="Five animations of the Christmas theme">
+
+Five desktop animations and 16 pictures of the dolphin with a hat, drawn by [`tools/make_christmas_pack.py`](tools/make_christmas_pack.py). It is in `sdcard.zip`, or [on its own](https://kuloka.github.io/t-flipper/releases/christmas-theme.zip). Turn it on in the same place, and the boot screen that goes with it in Settings > Desktop > Boot Screen. The internal storage of the StickS3 only has room for the tree.
 
 ## Build
 

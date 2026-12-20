@@ -91,6 +91,8 @@ void boot_logo_show(void) {
     esp_rom_delay_us(6000);
     command(0x36); /* landscape, as BOARD_LCD_SWAP_XY and BOARD_LCD_MIRROR_Y */
     send(0xA0, 8);
+    command(0xC0); /* color order, as BOARD_LCD_LCMCTRL */
+    send(0x2C, 8);
     command(0x3A); /* RGB565 */
     send(0x55, 8);
     command(0x21); /* inverted panel */

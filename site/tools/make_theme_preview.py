@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Put the animations of an asset pack into src/assets/theme.{png,json}.
+"""Put the animations of an asset pack into src/assets/NAME.{png,json}.
 
-  python tools/make_theme_preview.py path/to/MrRobot
+  python tools/make_theme_preview.py path/to/MrRobot theme
+  python tools/make_theme_preview.py path/to/Christmas christmas
 """
 import json
 import re
@@ -16,6 +17,7 @@ def frame(path):
 
 
 pack = Path(sys.argv[1])
+target = sys.argv[2]
 out = Path(__file__).resolve().parent.parent / "src" / "assets"
 scenes, rows = [], []
 for name in re.findall(r"^Name: (\S+)", (pack / "Anims/manifest.txt").read_text(), re.M):
@@ -28,6 +30,6 @@ sheet = Image.new("1", (128 * max(map(len, rows)), 64 * len(rows)), 1)
 for y, row in enumerate(rows):
     for x, frame in enumerate(row):
         sheet.paste(frame, (x * 128, y * 64))
-sheet.save(out / "theme.png", optimize=True)
-(out / "theme.json").write_text(json.dumps(scenes, indent=2) + "\n", newline="\n")
-print(sheet.size, (out / "theme.png").stat().st_size, "bytes")
+sheet.save(out / f"{target}.png", optimize=True)
+(out / f"{target}.json").write_text(json.dumps(scenes, indent=2) + "\n", newline="\n")
+print(sheet.size, (out / f"{target}.png").stat().st_size, "bytes")

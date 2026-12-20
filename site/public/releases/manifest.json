@@ -4,6 +4,178 @@
   "updated": "2026-12-20",
   "releases": [
     {
+      "version": "2.4.0-own.12",
+      "board": "t-embed-cc1101",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Dual Boot no longer stands at 0% before it installs: the bar moves from the start",
+        "Dual Boot downloads go on where they stopped. Files over 9 MB can be downloaded too",
+        "Red and blue no longer change places after coming back from Bruce or another firmware",
+        "Idle screen like on a Flipper: the orange goes out, the picture stays and glows dimly, any button brings it back. The device no longer turns itself off after two minutes, set Sleep Time if you want that",
+        "Christmas theme: five animations and the dolphin with a hat, in Momentum > Interface > Graphics > Asset Pack",
+        "Christmas boot screen. Boot Screen, Clock on Charge and Smooth Menus were missing in Settings > Desktop, now they are there"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Embed CC1101 / CC1101 Plus (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "sdcard": "sdcard.zip",
+      "sdcardSize": 13600681,
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.12/t-embed-cc1101/bootloader.bin",
+          "sha256": "b8d6908e045536600dd61a28026296964c184ba061c4ded9e1f07526a03f3bd0",
+          "size": 21664,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.12/t-embed-cc1101/partition-table.bin",
+          "sha256": "74f49f48d4125f445798e2755a4c2e725cb198ace5672735b46da97ad299ac83",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.12/t-embed-cc1101/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.12/t-embed-cc1101/furi_esp32.bin",
+          "sha256": "3268d7ad300507ac25fab3cce34a47146d879faa8433016c5517e0e7ee68772d",
+          "size": 3905984,
+          "description": "Firmware image"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.12",
+      "board": "t-display-s3",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Idle screen like on a Flipper: the orange goes out, the picture stays and glows dimly, any button brings it back. The device no longer turns itself off after two minutes, set Sleep Time if you want that",
+        "Christmas theme: five animations and the dolphin with a hat, in Momentum > Interface > Graphics > Asset Pack",
+        "Christmas boot screen. Boot Screen, Clock on Charge and Smooth Menus were missing in Settings > Desktop, now they are there",
+        "The theme is in the files of the board: to get it on a board that already has T-FLIPPER, copy it from Apps on the site"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "LilyGO T-Display S3 (ESP32-S3, 16MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.12/t-display-s3/bootloader.bin",
+          "sha256": "8c51fa0edf469bbda2f107e92221be3a623e9a5fd48d5aba5f978ab2200ce4c2",
+          "size": 18800,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.12/t-display-s3/partition-table.bin",
+          "sha256": "eb62a4821449b20cc147cc78f7f83c86f392273df2470465d292378b39635b3a",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.12/t-display-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.12/t-display-s3/furi_esp32.bin",
+          "sha256": "93916d517d79d377f3862d748d145a8508a51ec0c6beeaf1e7abd553e6ab60d3",
+          "size": 3841104,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x520000",
+          "url": "v2.4.0-own.12/t-display-s3/storage.bin",
+          "sha256": "ea5a155181451b33d4a00e31ed9433baff4359750bb47eec822e6e396003af30",
+          "size": 11403264,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
+    {
+      "version": "2.4.0-own.12",
+      "board": "m5stick-s3",
+      "channel": "stable",
+      "date": "2026-12-20",
+      "notes": [
+        "Idle screen like on a Flipper: the orange goes out, the picture stays and glows dimly, any button brings it back. The device no longer turns itself off after two minutes, set Sleep Time if you want that",
+        "Christmas theme with the tree and the dolphin with a hat, in Momentum > Interface > Graphics > Asset Pack",
+        "Christmas boot screen. Boot Screen, Clock on Charge and Smooth Menus were missing in Settings > Desktop, now they are there",
+        "The theme is in the files of the board: to get it on a board that already has T-FLIPPER, copy it from Apps on the site"
+      ],
+      "placeholder": false,
+      "hardware": [
+        "M5Stack StickS3 (ESP32-S3-PICO-1, 8MB flash, 8MB PSRAM)"
+      ],
+      "files": [
+        {
+          "name": "bootloader.bin",
+          "offset": "0x0000",
+          "url": "v2.4.0-own.12/m5stick-s3/bootloader.bin",
+          "sha256": "8c7c108f3abbec83bc5a6eebe090d21d3adccc1e6b6413f966138d49578c7b6c",
+          "size": 18800,
+          "description": "ESP32-S3 bootloader"
+        },
+        {
+          "name": "partition-table.bin",
+          "offset": "0x8000",
+          "url": "v2.4.0-own.12/m5stick-s3/partition-table.bin",
+          "sha256": "0be76abae453a3aab428b90b0cb31a672d93c75d7408ecc4c095bb78c1686449",
+          "size": 3072,
+          "description": "Partition table"
+        },
+        {
+          "name": "ota_data_initial.bin",
+          "offset": "0x10000",
+          "url": "v2.4.0-own.12/m5stick-s3/ota_data_initial.bin",
+          "sha256": "7d2c7ac4888bfd75cd5f56e8d61f69595121183afc81556c876732fd3782c62f",
+          "size": 8192,
+          "description": "OTA data reset"
+        },
+        {
+          "name": "furi_esp32.bin",
+          "offset": "0x20000",
+          "url": "v2.4.0-own.12/m5stick-s3/furi_esp32.bin",
+          "sha256": "01c48038f2f2592fa44eeade7474090fadd4575b17b156cfadf061fb4a138955",
+          "size": 3815104,
+          "description": "Firmware image"
+        },
+        {
+          "name": "storage.bin",
+          "offset": "0x420000",
+          "url": "v2.4.0-own.12/m5stick-s3/storage.bin",
+          "sha256": "68fc941db69cf71d4200a99121f2a548e8cbc24a89271d3d3b9588953969b003",
+          "size": 4063232,
+          "description": "Files that other boards keep on the SD card",
+          "storage": true
+        }
+      ]
+    },
+    {
       "version": "2.4.0-own.11",
       "board": "m5stick-s3",
       "channel": "stable",

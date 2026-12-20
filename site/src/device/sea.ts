@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FUR, HAT, HAT_FUR, HAT_RED } from "../splash/hat";
 
 /*
  * The boot picture of the firmware as a place: a sea of dots at night, a sun that
@@ -42,14 +43,14 @@ const DOT = `
     #include <colorspace_fragment>
   }`;
 
-/** Dots spread over the dolphin, with how deep inside the body they are. */
-function dolphinDots(count: number) {
+/** Dots spread over a shape of the logo, with how deep inside it they are. */
+function dotsIn(shapePath: string, count: number) {
   const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.setTransform(4, 0, 0, 4, 0, 0);
-  const path = new Path2D(DOLPHIN);
+  const path = new Path2D(shapePath);
   ctx.fillStyle = "#fff";
   ctx.fill(path);
   const shape = ctx.getImageData(0, 0, size, size).data;
@@ -85,6 +86,9 @@ export class Sea {
   private next = 0;
   private leapAt = 1.2;
   private landed = true;
+  private festive: THREE.Object3D[] = [];
+  /** Snow, and a hat on the dolphin. */
+  christmas = false;
 
   constructor(small: boolean, private still: boolean) {
     const { uniforms } = this;
@@ -139,10 +143,11 @@ export class Sea {
         grid[i++] = Math.random();
       }
     }
-    const points = (data: Float32Array, vertexShader: string, order: number) => {
+    const points = (data: Float32Array, vertexShader: string, order: number, extra = {}) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.BufferAttribute(data, 3));
-      add(new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: DOT })), order);
+      add(new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: { ...uniforms, ...extra }, vertexShader, fragmentShader: DOT })), order);
+      return this.group.children.at(-1)!;
     };
     points(
       grid,
@@ -170,7 +175,7 @@ export class Sea {
 
     // The dolphin, black in front of the sun and lit everywhere else.
     points(
-      dolphinDots(small ? 6000 : 16000),
+      dotsIn(DOLPHIN, small ? 6000 : 16000),
       `varying vec3 tint; uniform vec4 jump; uniform float ratio; ${COMMON}
       void main() {
         vec2 q = position.xy;
@@ -186,6 +191,45 @@ export class Sea {
         gl_Position = vec4(p.x / view.x, p.y, 0.9985, 1.0);
       }`,
       -7,
+    );
+
+    // Christmas: its hat, and snow in front of the sun.
+    for (const [path, count, color, order] of [
+      [HAT, 2400, HAT_RED, -6.9],
+      [FUR, 1500, HAT_FUR, -6.8],
+    ] as const) {
+      this.festive.push(
+        points(
+          dotsIn(path, small ? count / 2 : count),
+          `varying vec3 tint; uniform vec3 cloth; uniform vec4 jump; uniform float ratio; ${COMMON}
+          void main() {
+            float c = cos(jump.z), s = sin(jump.z);
+            vec3 world = vec3(jump.xy + mat2(c, s, -s, c) * position.xy * 3.9 * jump.w, 6.5);
+            vec3 p = place(world);
+            tint = cloth * (0.55 + 0.45 * smoothstep(0.1, 0.25, position.y) + 0.15 * position.z);
+            gl_PointSize = view.y * 0.0054 * ratio * jump.w * (world.y < swell(world.xz) ? 0.0 : 1.0) * step(0.02, lit);
+            gl_Position = vec4(p.x / view.x, p.y, 0.9985, 1.0);
+          }`,
+          order,
+          { cloth: { value: new THREE.Color(color) } },
+        ),
+      );
+    }
+    this.festive.push(
+      points(
+        new Float32Array((small ? 260 : 700) * 3).map(() => Math.random()),
+        `varying vec3 tint; uniform float ratio; ${COMMON}
+        void main() {
+          float near = position.z * position.z; // few are close
+          float fall = fract(position.y + time * (0.025 + 0.06 * near));
+          float turn = position.x * 40.0 + time * (0.5 + near);
+          vec2 p = vec2((position.x * 2.2 - 1.1) * view.x + 0.05 * sin(turn), 1.05 - 2.1 * fall);
+          tint = vec3(0.92, 0.95, 1.0) * (0.28 + 0.72 * near);
+          gl_PointSize = view.y * (0.0028 + 0.0085 * near) * ratio * lit;
+          gl_Position = vec4(p.x / view.x, p.y, 0.9983, 1.0);
+        }`,
+        -5,
+      ),
     );
 
     // Spray where it leaves the water and where it comes down.
@@ -247,6 +291,7 @@ export class Sea {
     const u = this.uniforms;
     this.group.visible = lit > 0.01;
     if (!this.group.visible) return;
+    for (const object of this.festive) object.visible = this.christmas;
     u.time.value = this.still ? 3 : seconds;
     u.lit.value = lit;
     u.fill.value = fill;

@@ -180,13 +180,15 @@ static void install_task(void* context) {
        (uint64_t)job->offset + job->size > storage_file_size(file) ||
        !storage_file_seek(file, job->offset, true)) goto done;
     /* Only unallocated space is written. Existing installed images and SD
-     * files are never modified, including when a new installation fails. */
-    for(uint32_t i = 0; i < added.size; i += MB_ALIGNMENT) {
-        job->result = esp_flash_erase_region(NULL, added.offset + i, MB_ALIGNMENT);
-        if(job->result != ESP_OK) goto done;
-        vTaskDelay(1);
-    }
+     * files are never modified, including when a new installation fails.
+     * Each block is erased right before it is filled: erasing all of it first
+     * takes up to a minute in which nothing on the screen moves. */
     for(uint32_t i = 0; i < job->size;) {
+        if(i % MB_ALIGNMENT == 0) {
+            job->result = esp_flash_erase_region(NULL, added.offset + i, MB_ALIGNMENT);
+            if(job->result != ESP_OK) goto done;
+            vTaskDelay(1);
+        }
         uint32_t n = job->size - i;
         if(n > MB_SECTOR_SIZE) n = MB_SECTOR_SIZE;
         if(storage_file_read(file, buffer, n) != n) { job->result = ESP_FAIL; goto done; }

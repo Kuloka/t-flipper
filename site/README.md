@@ -32,9 +32,9 @@ If the device does not answer, unplug it, hold BOOT (on the T-Embed: the wheel p
 The firmware is in the root of this repository. After building it:
 
 ```
-python tools/add_momentum_release.py --version 2.4.0-own.11 --board t-embed-cc1101 --build-dir <repo>/build_t_embed --notes notes.txt
-python tools/add_momentum_release.py --version 2.4.0-own.11 --board t-display-s3 --build-dir <repo>/build_t_display_s3 --storage storage.bin --notes notes.txt
-python tools/add_momentum_release.py --version 2.4.0-own.11 --board m5stick-s3 --build-dir <repo>/build_m5stick_s3 --storage stick.bin --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.12 --board t-embed-cc1101 --build-dir <repo>/build_t_embed --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.12 --board t-display-s3 --build-dir <repo>/build_t_display_s3 --storage storage.bin --notes notes.txt
+python tools/add_momentum_release.py --version 2.4.0-own.12 --board m5stick-s3 --build-dir <repo>/build_m5stick_s3 --storage stick.bin --notes notes.txt
 npm run build
 ```
 
@@ -63,7 +63,8 @@ npm run build
 - `public/t-flipper-pc.cmd`: the Windows side of the PC Deck app. `t-flipper-pc test` prints what it would send
 - `src/components/Front.tsx`, `src/device/fronts.ts`: the boards from the front with a live screen
 - `src/components/Logo.tsx` and `public/logo.svg`: the logo, the same drawing twice
-- `src/assets/theme.*`: preview of the MrRobot theme, made by `tools/make_theme_preview.py` from the pack that `tools/make_mrrobot_pack.py` of the firmware draws
+- `src/assets/theme.*`: preview of the MrRobot theme, made by `tools/make_theme_preview.py` from the pack that `tools/make_mrrobot_pack.py` of the firmware draws; `christmas.*` the same for the Christmas pack
+- `src/xmas.ts`: the Christmas look, by itself from 1 December to 10 January or with the snowflake in the header
 - `src/assets/*.glb`: made by `tools/step_to_glb.py` from LilyGO's STEP files. Those are not in this repository: put the ones from `3D_files/` of their T-Embed-CC1101 repository and `dimensions/` of T-Display-S3 into `cad/` to run it. The display, battery, NFC antenna, CC1101 and nRF24 boards of the T-Embed are not in those files; `tembed.ts` builds them after photos
 - `src/splash/`: the boot animation, ported from `main/boot_splash_render.c` of the firmware
 - `src/services/`: Web Serial, flashing and release downloads

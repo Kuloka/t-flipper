@@ -1,6 +1,7 @@
 // The boot animation of the firmware, ported from main/boot_splash_render.c so
 // the device on the page shows what the real one will. Keep the two in step.
-import { DOLPHIN_FRAMES, DOLPHIN_SIZE } from "./dolphin";
+import { DOLPHIN_FRAMES, DOLPHIN_SIZE, FUR_FRAMES, HAT_FRAMES } from "./dolphin";
+import { HAT_FUR, HAT_RED } from "./hat";
 
 export const SCREEN_W = 320;
 export const SCREEN_H = 170;
@@ -20,6 +21,10 @@ const GLYPHS: Record<string, number[]> = {
   O: [0x3e, 0x41, 0x41, 0x41, 0x3e],
   P: [0x7f, 0x09, 0x09, 0x09, 0x06],
   R: [0x7f, 0x09, 0x19, 0x29, 0x46],
+  C: [0x3e, 0x41, 0x41, 0x41, 0x22],
+  H: [0x7f, 0x08, 0x08, 0x08, 0x7f],
+  S: [0x46, 0x49, 0x49, 0x49, 0x31],
+  Y: [0x07, 0x08, 0x70, 0x08, 0x07],
   T: [0x01, 0x01, 0x7f, 0x01, 0x01],
   U: [0x3f, 0x40, 0x40, 0x40, 0x3f],
   W: [0x3f, 0x40, 0x38, 0x40, 0x3f],
@@ -50,12 +55,10 @@ export function dots(text: string): { x: number; y: number }[] {
 }
 
 const LOGO = dots("T-FLIPPER");
-const TAG = "MOMENTUM PORT";
 const CELL = 5;
 const LOGO_X = Math.floor((SCREEN_W - 53 * CELL + 1) / 2);
 const LOGO_Y = 30;
 const CARRIER_Y = LOGO_Y + 17;
-const TAG_X = Math.floor((SCREEN_W - (TAG.length * 12 - 2)) / 2);
 const SEA_Y = 140;
 const FAIL = "#f0554a";
 
@@ -94,10 +97,26 @@ function carrier(ms: number) {
   return (x: number) => CARRIER_Y + Math.sin(x * 0.021 - ms * 0.0075) ** 4 * gain * Math.sin(x * 0.36 - ms * 0.03);
 }
 
+/** Flakes of two sizes behind the picture, above the sea. */
+function snow(ctx: Ctx, time: number) {
+  const lit = progress(time, 200, 900);
+  for (let i = 0; i < 70; i++) {
+    const near = i % 3 === 0;
+    const y = (((i * 7919) % SEA_Y) + (time * (near ? 40 : 24)) / 1000) % SEA_Y;
+    const x = ((i * 5077) % SCREEN_W) + 5 * Math.sin(time * 0.002 + i);
+    const level = Math.round((near ? 200 : 125) * lit);
+    rect(ctx, Math.floor(x), Math.floor(y), near ? 2 : 1, near ? 2 : 1, `rgb(${level},${level},${level})`);
+  }
+}
+
 /** `time` keeps running after SPLASH_MS: the sea moves, the rest stands still. */
-export function drawSplash(ctx: Ctx, time: number, version: string) {
+export function drawSplash(ctx: Ctx, time: number, version: string, christmas = false) {
+  const tagline = christmas ? "MERRY CHRISTMAS" : "MOMENTUM PORT";
+  const tagX = Math.floor((SCREEN_W - (tagline.length * 12 - 2)) / 2);
   const t = Math.min(time, SPLASH_MS);
   rect(ctx, 0, 0, SCREEN_W, SCREEN_H, "#000");
+
+  if (christmas) snow(ctx, time);
 
   const decode = progress(t, 380, 950);
   const front = Math.floor(decode * (SCREEN_W + 60)) - 10;
@@ -127,9 +146,9 @@ export function drawSplash(ctx: Ctx, time: number, version: string) {
 
   if (t >= 950) {
     const tag = progress(t, 950, 1370);
-    const shown = Math.floor(tag * TAG.length + 0.01);
-    text(ctx, TAG_X, 78, TAG.slice(0, shown), 2, "#969696");
-    if (t < SPLASH_MS && (tag < 1 || Math.floor(t / 110) % 2)) rect(ctx, TAG_X + shown * 12, 78, 8, 14, amber());
+    const shown = Math.floor(tag * tagline.length + 0.01);
+    text(ctx, tagX, 78, tagline.slice(0, shown), 2, "#969696");
+    if (t < SPLASH_MS && (tag < 1 || Math.floor(t / 110) % 2)) rect(ctx, tagX + shown * 12, 78, 8, 14, amber());
     text(ctx, SCREEN_W - 4 - version.length * 6, 4, version, 1, "#5a5a5a");
   }
 
@@ -146,17 +165,24 @@ export function drawSplash(ctx: Ctx, time: number, version: string) {
   if (jump > 0) {
     const left = 128 + Math.floor(eased * 104) - DOLPHIN_SIZE;
     const top = SEA_Y + 34 - Math.floor(Math.sin((eased * Math.PI) / 2) * 58) - DOLPHIN_SIZE;
-    const frame = DOLPHIN_FRAMES[Math.round(eased * (DOLPHIN_FRAMES.length - 1))];
-    ctx.fillStyle = amber();
-    for (let sy = 0; sy < DOLPHIN_SIZE; sy++) {
-      for (let sx = 0; sx < DOLPHIN_SIZE; sx++) {
-        const at = (sy * 5 + (sx >> 3)) * 2;
-        if (!((parseInt(frame.slice(at, at + 2), 16) >> (sx & 7)) & 1)) continue;
-        const x = left + sx * 2;
-        const y = top + sy * 2;
-        const h = Math.min(2, sea(x) - y); // hidden under water
-        if (h > 0) ctx.fillRect(x, y, 2, h);
+    const n = Math.round(eased * (DOLPHIN_FRAMES.length - 1));
+    const sprite = (frame: string, color: string) => {
+      ctx.fillStyle = color;
+      for (let sy = 0; sy < DOLPHIN_SIZE; sy++) {
+        for (let sx = 0; sx < DOLPHIN_SIZE; sx++) {
+          const at = (sy * 5 + (sx >> 3)) * 2;
+          if (!((parseInt(frame.slice(at, at + 2), 16) >> (sx & 7)) & 1)) continue;
+          const x = left + sx * 2;
+          const y = top + sy * 2;
+          const h = Math.min(2, sea(x) - y); // hidden under water
+          if (h > 0) ctx.fillRect(x, y, 2, h);
+        }
       }
+    };
+    sprite(DOLPHIN_FRAMES[n], amber());
+    if (christmas) {
+      sprite(HAT_FRAMES[n], HAT_RED);
+      sprite(FUR_FRAMES[n], HAT_FUR);
     }
     const s = progress(t, 1010, 1590);
     if (s > 0 && s < 1) {

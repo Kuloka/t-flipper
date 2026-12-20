@@ -9,11 +9,11 @@
 #include <furi_hal_power.h>
 #include <furi_hal_rtc.h>
 
-/* Idle behaviour is two-stage: the backlight drops to a dim-but-readable level
- * first, and only if nothing happens after that does the device sleep. */
+/* An idle device goes quiet: the background goes dark, the picture stays and
+ * glows dimly. It only powers down after that if a Sleep Time is set. */
 #define NOTIFICATION_IDLE_DIM_DELAY_MS   30000UL
-#define NOTIFICATION_IDLE_SLEEP_DELAY_MS 120000UL
-#define NOTIFICATION_IDLE_DIM_BACKLIGHT  8
+#define NOTIFICATION_IDLE_SLEEP_DELAY_MS 0UL /* never */
+#define NOTIFICATION_IDLE_DIM_BACKLIGHT  24
 #include <furi_hal_speaker.h>
 #include <esp_random.h>
 #include <input.h>
@@ -29,7 +29,9 @@
 
 #define NOTIFICATION_SETTINGS_PATH    INT_PATH(".notification.settings")
 #define NOTIFICATION_SETTINGS_MAGIC   0x42
-#define NOTIFICATION_SETTINGS_VERSION 0x0C /* 0x0C: added display_sleep_delay_ms */
+/* 0x0D: same layout as 0x0C, but an idle device stays on unless told otherwise */
+#define NOTIFICATION_SETTINGS_VERSION 0x0D
+#define NOTIFICATION_SETTINGS_VERSION_SLEEPY 0x0C
 
 typedef enum {
     NotificationLayerMessage,
@@ -128,6 +130,7 @@ static void notification_reset_notification_layer(
 
     /* Activity: back to full brightness and restart the idle sequence.
      * Setting the display-off delay to OFF disables dimming and sleep too. */
+    furi_hal_display_set_quiet(false);
     if(app->display_sleep_timer && furi_timer_is_running(app->display_sleep_timer)) {
         furi_timer_stop(app->display_sleep_timer);
     }
@@ -180,11 +183,18 @@ static void notification_display_sleep_timer(void* context) {
     furi_hal_power_shutdown();
 }
 
-/* Stage one: dim rather than blanking, so the screen is still readable. */
+/* Drawing waits for the bus, which the timer service must not do: the thread
+ * of this service does it. */
 static void notification_display_timer(void* context) {
-    furi_assert(context);
     NotificationApp* app = context;
+    const NotificationAppMessage message = {.type = DisplayDimMessage};
+    if(furi_message_queue_put(app->queue, &message, 0) != FuriStatusOk) {
+        furi_timer_start(app->display_timer, furi_ms_to_ticks(1000));
+    }
+}
 
+/* Stage one: go quiet rather than blank, so the screen is still readable. */
+static void notification_display_quiet(NotificationApp* app) {
     if(app->display_led_lock_count > 0) return;
 
     app->display_idle_dim = true;
@@ -194,6 +204,7 @@ static void notification_display_timer(void* context) {
      * because the next input could not write full brightness back. */
     lcd_backlight_is_on = false;
     furi_hal_display_set_backlight(NOTIFICATION_IDLE_DIM_BACKLIGHT);
+    furi_hal_display_set_quiet(true);
 
     const uint32_t sleep_in = notification_sleep_remainder(app);
     if(app->display_sleep_timer && sleep_in > 0) {
@@ -268,6 +279,7 @@ static void notification_process_notification_message(
                 lcd_backlight_is_on = false;
 
                 notification_idle_timers_stop(app);
+                furi_hal_display_set_quiet(false);
             }
             break;
         case NotificationMessageTypeLedDisplayBacklightForceOn:
@@ -288,6 +300,7 @@ static void notification_process_notification_message(
                 if(!first_lock) break;
                 // Wake mode: cancel any pending dim and sleep.
                 notification_idle_timers_stop(app);
+                furi_hal_display_set_quiet(false);
                 notification_apply_internal_display_layer(
                     app,
                     notification_scale_display_brightness(
@@ -460,6 +473,16 @@ static bool notification_load_settings(NotificationApp* app) {
         sizeof(NotificationSettings),
         NOTIFICATION_SETTINGS_MAGIC,
         NOTIFICATION_SETTINGS_VERSION);
+    if(!ok) {
+        ok = saved_struct_load(
+            NOTIFICATION_SETTINGS_PATH,
+            &tmp,
+            sizeof(NotificationSettings),
+            NOTIFICATION_SETTINGS_MAGIC,
+            NOTIFICATION_SETTINGS_VERSION_SLEEPY);
+        /* Two minutes was the default, not a choice. */
+        if(ok && tmp.display_sleep_delay_ms == 120000) tmp.display_sleep_delay_ms = 0;
+    }
     if(ok) {
         app->settings = tmp;
         FURI_LOG_I(
@@ -1145,7 +1168,7 @@ int32_t notification_srv(void* p) {
         case DisplayDimMessage:
             if(app->display_led_lock_count == 0) {
                 notification_idle_timers_stop(app);
-                notification_display_timer(app);
+                notification_display_quiet(app);
             }
             break;
         }

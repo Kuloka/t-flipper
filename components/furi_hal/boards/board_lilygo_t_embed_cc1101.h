@@ -64,6 +64,10 @@
  * this panel is natively RGB, not BGR; disabling the hardware swap is the
  * one and only correction needed. */
 #define BOARD_LCD_COLOR_ORDER_BGR 0
+/* LCMCTRL, the default of the chip. Its XBGR bit turns the order above around.
+ * Bruce and everything else made with TFT_eSPI writes 0x0C, and the reset line
+ * does not reach the panel, so that stays after a switch back by Dual Boot. */
+#define BOARD_LCD_LCMCTRL       0x2C
 
 /* Flipper framebuffer → display color mapping (RGB565, native byte order) */
 #define BOARD_LCD_FG_COLOR      0xA0FD  /* Flipper Orange 0xFDA0 byte-swapped for S3 SPI */

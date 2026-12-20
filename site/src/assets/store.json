@@ -39,6 +39,7 @@
   {"group": "NFC", "name": "RFID detector", "text": "Tells if a reader is near", "icon": "00001f0155029f0291029102910251021f010000", "path": "apps/NFC/nfc_rfid_detector.fap", "file": 14180, "size": 14180, "extra": []},
   {"group": "NFC", "name": "Passport Reader", "text": "Reads your own e-passport", "icon": "", "path": "apps/NFC/passy.fap", "file": 289160, "size": 289160, "extra": []},
   {"group": "NFC", "name": "RFID2 Reader", "text": "For an RFID2 module", "icon": "00000000fe0102017a013a010201fe0100000000", "path": "apps/rfid2_reader.fap", "file": 14412, "size": 14412, "extra": []},
+  {"group": "Themes", "name": "Christmas", "text": "Five animations, the dolphin with a hat", "icon": "", "path": "asset_packs/Christmas/", "file": 0, "size": 116815, "extra": []},
   {"group": "Themes", "name": "Mr. Robot", "text": "Six animations, font and icons", "icon": "", "path": "asset_packs/MrRobot/", "file": 0, "size": 169742, "extra": []},
   {"group": "Themes", "name": "Watch Dogs", "text": "Animations and icons", "icon": "", "path": "asset_packs/WatchDogs/", "file": 0, "size": 767765, "extra": []},
   {"group": "Themes", "name": "Momentum", "text": "The look of the Momentum firmware", "icon": "", "path": "asset_packs/Momentum/", "file": 0, "size": 227020, "extra": []}

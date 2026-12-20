@@ -38,6 +38,10 @@ typedef enum {
 /** Show or hide the hint. Redraws the last frame, so it needs no GUI update. */
 void furi_hal_display_set_hint(FuriHalDisplayHint value);
 
+/** Quiet look of an idle device: mostly black, the picture in one color.
+ * Redraws the last frame; pictures an app paints in color stay as they are. */
+void furi_hal_display_set_quiet(bool value);
+
 /** Set display backlight brightness
  *
  * @param      brightness  brightness level [0-255]

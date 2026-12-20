@@ -61,6 +61,58 @@ nav {
   display: flex;
   gap: 28px;
 }
+.snow {
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px;
+  padding: 6px;
+  color: var(--dim);
+  cursor: pointer;
+}
+.snow:hover,
+.snow[aria-pressed="true"] {
+  color: var(--text);
+}
+.snow svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.snow[aria-pressed="true"] svg {
+  animation: spin 14s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+/* Hangs under the header and stays at the top of the page. */
+.lights {
+  position: absolute;
+  z-index: 1;
+  top: 56px;
+  width: 100%;
+  height: 64px;
+  pointer-events: none;
+}
+.lamp {
+  animation: lamp 2.4s steps(1) infinite;
+}
+.l1 {
+  animation-delay: -0.8s;
+}
+.l2 {
+  animation-delay: -1.6s;
+}
+@keyframes lamp {
+  0% {
+    opacity: 1;
+  }
+  66% {
+    opacity: 0.28;
+  }
+}
 nav a:hover {
   text-decoration: underline;
   text-underline-offset: 6px;
@@ -1151,7 +1203,20 @@ footer p {
   html {
     scroll-behavior: auto;
   }
-  .wave g {
-    animation: none;
+  .wave g,
+  .snow svg,
+  .lamp {
+    animation: none !important;
   }
+}
+.lit .tabs button {
+  color: rgb(0 0 0 / 0.62);
+}
+.lit .tabs button:hover {
+  color: #000;
+}
+.lit .tabs button[aria-pressed="true"] {
+  color: #000;
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }

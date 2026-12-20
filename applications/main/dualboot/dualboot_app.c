@@ -47,7 +47,9 @@
 #define DUALBOOT_ONLINE_FID    40
 #define DUALBOOT_ONLINE_URL    512
 #define DUALBOOT_ONLINE_BODY   (64U * 1024U)
-#define DUALBOOT_DOWNLOAD_MAX  (9U * 1024U * 1024U)
+/* Whole flash images too: only the app inside has to fit the free space. */
+#define DUALBOOT_DOWNLOAD_MAX  (16U * 1024U * 1024U)
+#define DUALBOOT_DOWNLOAD_TRIES 6
 #define DUALBOOT_CATALOG_URL                                                        \
     "https://api.launcherhub.net/firmwares?category=t-embed-cc1101&order_by=downloads&page=1"
 
@@ -777,6 +779,7 @@ typedef struct {
     File* file;
     size_t received;
     size_t expected;
+    size_t resumed_at; /* where this connection began */
     bool write_failed;
 } DualBootDownload;
 
@@ -784,8 +787,19 @@ static esp_err_t dualboot_download_event(esp_http_client_event_t* event) {
     DualBootDownload* download = event->user_data;
     if(!download) return ESP_OK;
     if(event->event_id == HTTP_EVENT_ON_DATA && event->data_len > 0) {
-        /* Redirect responses may carry a body.  Only the final 200 response is firmware. */
-        if(esp_http_client_get_status_code(event->client) != 200) return ESP_OK;
+        /* Redirect responses may carry a body.  Only 200 and 206 are firmware. */
+        const int status = esp_http_client_get_status_code(event->client);
+        if(status != 200 && status != 206) return ESP_OK;
+        if(status == 200 && download->resumed_at) {
+            /* The server does not resume: it sends the file from its start again. */
+            download->resumed_at = download->received = 0;
+            download->expected = 0;
+            if(!storage_file_seek(download->file, 0, true) ||
+               !storage_file_truncate(download->file)) {
+                download->write_failed = true;
+                return ESP_FAIL;
+            }
+        }
         const size_t length = (size_t)event->data_len;
         if(download->received + length > DUALBOOT_DOWNLOAD_MAX ||
            storage_file_write(download->file, event->data, length) != length) {
@@ -795,7 +809,7 @@ static esp_err_t dualboot_download_event(esp_http_client_event_t* event) {
         download->received += length;
         if(download->expected == 0) {
             const int64_t declared = esp_http_client_get_content_length(event->client);
-            if(declared > 0) download->expected = (size_t)declared;
+            if(declared > 0) download->expected = download->resumed_at + (size_t)declared;
         }
 
         furi_mutex_acquire(download->app->mutex, FuriWaitForever);
@@ -829,6 +843,15 @@ static void dualboot_make_download_name(DualBoot* app, const DualBootOnlineItem*
         }
         *c = '_';
     }
+}
+
+/** @param progress  0 to 1, negative: leave the bar where it is */
+static void dualboot_working(DualBoot* app, float progress, const char* message) {
+    furi_mutex_acquire(app->mutex, FuriWaitForever);
+    if(progress >= 0) app->progress = progress;
+    strlcpy(app->message, message, sizeof(app->message));
+    furi_mutex_release(app->mutex);
+    view_port_update(app->view_port);
 }
 
 static bool dualboot_worker_download(DualBoot* app) {
@@ -902,7 +925,7 @@ static bool dualboot_worker_download(DualBoot* app) {
         .user_agent = "Momentum-DualRecovery/2.0",
         .event_handler = dualboot_download_event,
         .user_data = &download,
-        .timeout_ms = 40000,
+        .timeout_ms = 15000,
         .buffer_size = DUALBOOT_CHUNK,
         /* GitHub release assets redirect to a signed URL whose request line
          * is over 1 KB. A 512-byte TX buffer made esp_http_client fail with
@@ -912,18 +935,49 @@ static bool dualboot_worker_download(DualBoot* app) {
         .keep_alive_enable = true,
         .max_redirection_count = 5,
     };
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    esp_err_t http_error = client ? esp_http_client_perform(client) : ESP_ERR_NO_MEM;
-    const int status = client ? esp_http_client_get_status_code(client) : 0;
-    const int64_t declared = client ? esp_http_client_get_content_length(client) : -1;
-    if(client) esp_http_client_cleanup(client);
+    esp_err_t http_error = ESP_FAIL;
+    int status = 0;
+    bool whole = false;
+    /* A connection that breaks off goes on where it stopped. */
+    for(int attempt = 0; attempt < DUALBOOT_DOWNLOAD_TRIES; ++attempt) {
+        if(attempt) {
+            dualboot_working(app, -1.0f, "Reconnecting...");
+            furi_delay_ms(1000 * attempt);
+            if(!wlan_hal_is_connected()) continue;
+        }
+        esp_http_client_handle_t client = esp_http_client_init(&config);
+        if(!client) {
+            http_error = ESP_ERR_NO_MEM;
+            continue;
+        }
+        download.resumed_at = download.received;
+        if(download.received) {
+            char range[32];
+            snprintf(range, sizeof(range), "bytes=%lu-", (unsigned long)download.received);
+            esp_http_client_set_header(client, "Range", range);
+        }
+        http_error = esp_http_client_perform(client);
+        status = esp_http_client_get_status_code(client);
+        esp_http_client_cleanup(client);
+        whole = (status == 200 || status == 206) && download.received > 0 &&
+                (download.expected ? download.received == download.expected :
+                                     http_error == ESP_OK);
+        FURI_LOG_I(
+            TAG,
+            "Download %d: err=%s status=%d %u of %u bytes",
+            attempt + 1,
+            esp_err_to_name(http_error),
+            status,
+            (unsigned)download.received,
+            (unsigned)download.expected);
+        if(whole || download.write_failed || (status >= 400 && status < 500)) break;
+    }
+    dualboot_working(app, 1.0f, "Checking the file...");
     const bool synced = storage_file_sync(file);
     storage_file_close(file);
     storage_file_free(file);
 
-    bool complete = http_error == ESP_OK && status == 200 && synced && !download.write_failed &&
-                    download.received > 0 && download.received <= DUALBOOT_DOWNLOAD_MAX &&
-                    (declared < 0 || download.received == (size_t)declared);
+    const bool complete = whole && synced && !download.write_failed;
     if(!complete) {
         storage_common_remove(storage, temp_path);
         furi_record_close(RECORD_STORAGE);
@@ -1002,8 +1056,12 @@ static void dualboot_install_progress(uint32_t done, uint32_t total, void* conte
     DualBoot* app = context;
     furi_mutex_acquire(app->mutex, FuriWaitForever);
     app->progress = total ? (float)done / total : 0;
-    snprintf(app->message, sizeof(app->message), "%lu / %lu KiB",
-             (unsigned long)(done / 1024), (unsigned long)(total / 1024));
+    if(done == total) {
+        strlcpy(app->message, "Verifying...", sizeof(app->message));
+    } else {
+        snprintf(app->message, sizeof(app->message), "%lu / %lu KiB",
+                 (unsigned long)(done / 1024), (unsigned long)(total / 1024));
+    }
     furi_mutex_release(app->mutex);
     view_port_update(app->view_port);
 }

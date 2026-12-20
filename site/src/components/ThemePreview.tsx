@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import sheetUrl from "../assets/theme.png?url";
-import scenes from "../assets/theme.json";
+import { PACKS, type Pack } from "../themes";
 
 const W = 128;
 const H = 64;
 
-/** The animations of the MrRobot pack, as they look on the device. */
-export default function ThemePreview() {
+/** The animations of a pack, as they look on the device. Give it the pack as key too. */
+export default function ThemePreview({ pack }: { pack: Pack }) {
+  const { sheet: sheetUrl, scenes } = PACKS[pack];
   const ref = useRef<HTMLCanvasElement>(null);
   const [scene, setScene] = useState(0);
 
@@ -26,7 +26,7 @@ export default function ThemePreview() {
       if (n >= Math.max(frames * 2, rate * 6)) setScene((scene + 1) % scenes.length);
     }, 1000 / rate);
     return () => clearInterval(timer);
-  }, [scene]);
+  }, [scene, scenes, sheetUrl]);
 
   return (
     <div className="theme">

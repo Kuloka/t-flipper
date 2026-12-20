@@ -24,11 +24,11 @@
 #define CARRIER_Y (LOGO_Y + 7 * CELL / 2)
 #define SEA_Y    140
 
-static const char tag_text[] = "MOMENTUM PORT";
+static const char* tag_text = "MOMENTUM PORT";
 
 #define LOGO_COLS BOOT_LOGO_COLS
 #define LOGO_X    BOOT_LOGO_X
-#define TAG_X     ((SPLASH_W - ((int)(sizeof(tag_text) - 1) * 12 - 2)) / 2)
+#define TAG_X     ((SPLASH_W - ((int)strlen(tag_text) * 12 - 2)) / 2)
 
 typedef struct {
     char c;
@@ -37,6 +37,8 @@ typedef struct {
 
 static const Glyph glyphs[] = {
     {'H', {0x7F, 0x08, 0x08, 0x08, 0x7F}}, {'D', {0x7F, 0x41, 0x41, 0x41, 0x3E}},
+    {'A', {0x7E, 0x09, 0x09, 0x09, 0x7E}}, {'S', {0x46, 0x49, 0x49, 0x49, 0x31}},
+    {'Y', {0x07, 0x08, 0x70, 0x08, 0x07}},
     {',', {0x00, 0x50, 0x30, 0x00, 0x00}},
     {'T', {0x01, 0x01, 0x7F, 0x01, 0x01}}, {'-', {0x08, 0x08, 0x08, 0x08, 0x08}},
     {'F', {0x7F, 0x09, 0x09, 0x09, 0x01}}, {'L', {0x7F, 0x40, 0x40, 0x40, 0x40}},
@@ -70,6 +72,7 @@ static const uint8_t* picture;
 void boot_splash_select(SplashStyle new_style, const uint8_t* new_picture) {
     style = new_style == SplashPicture && !new_picture ? SplashDolphin : new_style;
     picture = new_picture;
+    tag_text = style == SplashChristmas ? "MERRY CHRISTMAS" : "MOMENTUM PORT";
 }
 
 static struct {
@@ -137,7 +140,7 @@ void boot_splash_frame(uint32_t t, const char* version) {
     f.sea_half = (int)((1.0f - (1.0f - open) * (1.0f - open)) * (SPLASH_W / 2 + 1));
 
     const float tag = progress(t, T_TAGLINE, T_TAGLINE + 420);
-    const int tag_len = (int)sizeof(tag_text) - 1;
+    const int tag_len = (int)strlen(tag_text);
     f.tag_chars = (int)(tag * tag_len + 0.01f);
     f.cursor = t >= T_TAGLINE && t < SPLASH_DURATION_MS && (tag < 1 || (t / 110) % 2);
 
@@ -241,11 +244,24 @@ static void dolphin(const Stripe* s) {
         if(y < top || sy >= DOLPHIN_SIZE) continue;
         const uint8_t* bits = dolphin_frames[f.dolphin_frame][sy];
         for(int sx = 0; sx < DOLPHIN_SIZE; sx++) {
-            if(!(bits[sx / 8] >> (sx % 8) & 1)) continue;
+            uint16_t color = amber(255, 0);
+            if(style == SplashChristmas) {
+                const uint8_t* cloth = dolphin_hat[f.dolphin_frame][sy];
+                const uint8_t* fur = dolphin_fur[f.dolphin_frame][sy];
+                if(fur[sx / 8] >> (sx % 8) & 1) {
+                    color = rgb(255, 255, 255);
+                } else if(cloth[sx / 8] >> (sx % 8) & 1) {
+                    color = rgb(230, 30, 30);
+                } else if(!(bits[sx / 8] >> (sx % 8) & 1)) {
+                    continue;
+                }
+            } else if(!(bits[sx / 8] >> (sx % 8) & 1)) {
+                continue;
+            }
             for(int x = left + sx * 2; x < left + sx * 2 + 2; x++) {
                 /* Whatever is under water is hidden. */
                 if(x >= 0 && x < SPLASH_W && y < f.sea[x]) {
-                    s->out[row * SPLASH_W + x] = amber(255, 0);
+                    s->out[row * SPLASH_W + x] = color;
                 }
             }
         }
@@ -258,6 +274,20 @@ static uint32_t noise(uint32_t v) {
     v ^= v >> 12;
     v *= 0x297A2D39;
     return v ^ v >> 15;
+}
+
+/* Flakes of two sizes behind the picture, above the sea. */
+static void snow(const Stripe* s) {
+    const int lit = (int)(200 * progress(f.t, 200, 900));
+    for(uint32_t i = 0; i < 70; i++) {
+        const uint32_t r = noise(i * 977 + 13);
+        const int px = i % 3 ? 1 : 2;
+        const float sway = 5.0f * sinf(f.t * 0.002f + (float)i);
+        const int x = (int)(r % SPLASH_W) + (int)sway;
+        const int y = (int)((r >> 12) % SEA_Y + f.t * (px == 2 ? 40 : 24) / 1000) % SEA_Y;
+        const int level = px == 2 ? lit : lit * 5 / 8;
+        fill(s, x, y, px, px, rgb(level, level, level));
+    }
 }
 
 /* The bootloader's letters, torn sideways by `tear` pixels at most. */
@@ -339,6 +369,7 @@ void boot_splash_render(int y0, int rows, uint16_t* out) {
         return;
     }
 
+    if(style == SplashChristmas) snow(&s);
     logo(&s);
     trace(&s, f.ghost, amber(70, 0));
     trace(&s, f.carrier, amber(255, 60));

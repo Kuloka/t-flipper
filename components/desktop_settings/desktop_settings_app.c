@@ -4,6 +4,8 @@
 #include <gui/gui.h>
 #include <gui/modules/variable_item_list.h>
 #include <gui/view_dispatcher.h>
+#include <momentum/boot_screen.h>
+#include <momentum/momentum.h>
 
 typedef struct {
     Gui* gui;
@@ -39,6 +41,34 @@ static void shortcut_settings_hold_ok_changed(VariableItem* item) {
     if(index >= DesktopHoldOkActionCount) index = DesktopHoldOkActionFavoriteApp;
     variable_item_set_current_value_text(item, hold_ok_action_text[index]);
     app->settings.hold_ok_action = index;
+}
+
+static const char* const boot_screen_text[BootScreenCount] = {
+    [BootScreenDolphin] = "Dolphin",
+    [BootScreenMrRobot] = "Mr. Robot",
+    [BootScreenPicture] = "Picture",
+    [BootScreenOff] = "OFF",
+    [BootScreenChristmas] = "Christmas",
+};
+
+static const char* const off_on_text[] = {"OFF", "ON"};
+
+static void shortcut_settings_boot_screen_changed(VariableItem* item) {
+    const uint8_t index = variable_item_get_current_value_index(item);
+    /* The picture comes from the card, made on the site. Without one it stays a dolphin. */
+    const bool ok = index != BootScreenPicture || boot_screen_import();
+    variable_item_set_current_value_text(item, ok ? boot_screen_text[index] : "No file");
+    boot_screen_set(ok ? (BootScreen)index : BootScreenDolphin);
+}
+
+static void shortcut_settings_charge_clock_changed(VariableItem* item) {
+    momentum_settings.charge_clock = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, off_on_text[momentum_settings.charge_clock]);
+}
+
+static void shortcut_settings_smooth_menus_changed(VariableItem* item) {
+    momentum_settings.smooth_menus = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, off_on_text[momentum_settings.smooth_menus]);
 }
 
 static bool shortcut_settings_back_callback(void* context) {
@@ -93,12 +123,46 @@ int32_t desktop_settings_app(void* p) {
     variable_item_set_current_value_index(hold_ok_item, value_index);
     variable_item_set_current_value_text(hold_ok_item, hold_ok_action_text[value_index]);
 
+    VariableItem* item = variable_item_list_add(
+        app->variable_item_list,
+        "Boot Screen",
+        BootScreenCount,
+        shortcut_settings_boot_screen_changed,
+        app);
+    variable_item_set_current_value_index(item, boot_screen_get());
+    variable_item_set_current_value_text(item, boot_screen_text[boot_screen_get()]);
+
+    item = variable_item_list_add(
+        app->variable_item_list,
+        "Clock on Charge",
+        COUNT_OF(off_on_text),
+        shortcut_settings_charge_clock_changed,
+        app);
+    variable_item_set_current_value_index(item, momentum_settings.charge_clock);
+    variable_item_set_current_value_text(item, off_on_text[momentum_settings.charge_clock]);
+
+    item = variable_item_list_add(
+        app->variable_item_list,
+        "Smooth Menus",
+        COUNT_OF(off_on_text),
+        shortcut_settings_smooth_menus_changed,
+        app);
+    variable_item_set_current_value_index(item, momentum_settings.smooth_menus);
+    variable_item_set_current_value_text(item, off_on_text[momentum_settings.smooth_menus]);
+
+    const bool charge_clock = momentum_settings.charge_clock;
+    const bool smooth_menus = momentum_settings.smooth_menus;
+
     view_dispatcher_add_view(
         app->view_dispatcher, 0, variable_item_list_get_view(app->variable_item_list));
     view_dispatcher_switch_to_view(app->view_dispatcher, 0);
     view_dispatcher_run(app->view_dispatcher);
 
     desktop_api_set_settings(app->desktop, &app->settings);
+    if(charge_clock != momentum_settings.charge_clock ||
+       smooth_menus != momentum_settings.smooth_menus) {
+        momentum_settings_save();
+    }
 
     view_dispatcher_remove_view(app->view_dispatcher, 0);
     variable_item_list_free(app->variable_item_list);

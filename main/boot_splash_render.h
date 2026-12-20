@@ -12,6 +12,7 @@ typedef enum {
     SplashDolphin,
     SplashMrRobot,
     SplashPicture,
+    SplashChristmas, /* the dolphin with a hat, in the snow */
 } SplashStyle;
 
 /** @param picture for SplashPicture: 40 bytes per row, lowest bit left, 1 = lit */

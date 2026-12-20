@@ -1,7 +1,7 @@
 // What runs on the display of the 3D device: the menu of the firmware and a few
 // small apps, made for this page. Nothing here talks to hardware.
-import sheetUrl from "../assets/theme.png?url";
-import scenes from "../assets/theme.json";
+import { PACKS, type Pack } from "../themes";
+import { xmas } from "../xmas";
 import { H, Lcd, W, type IconName } from "./lcd";
 
 export type Key = "up" | "down" | "left" | "right" | "ok" | "back";
@@ -30,26 +30,29 @@ export const world = {
 
 /* ---------------------------------------------------------------- desktop */
 
-const sheet = new Image();
-let sheetPixels: Uint8ClampedArray | null = null;
-sheet.onload = () => {
+const sheets: Record<Pack, { width: number; px: Uint8ClampedArray } | null> = { robot: null, christmas: null };
+for (const pack of Object.keys(PACKS) as Pack[]) {
+  const sheet = new Image();
+  sheet.onload = () => {
   const canvas = document.createElement("canvas");
   canvas.width = sheet.width;
   canvas.height = sheet.height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(sheet, 0, 0);
-  sheetPixels = ctx.getImageData(0, 0, sheet.width, sheet.height).data;
-};
-sheet.src = sheetUrl;
+  sheets[pack] = { width: sheet.width, px: ctx.getImageData(0, 0, sheet.width, sheet.height).data };
+  };
+  sheet.src = PACKS[pack].sheet;
+}
 
 /** One frame of a theme animation. */
-export function drawScene(lcd: Lcd, scene: number, time: number) {
-  if (!sheetPixels) return;
-  const { frames, rate } = scenes[scene];
+export function drawScene(lcd: Lcd, scene: number, time: number, pack: Pack = "robot") {
+  const sheet = sheets[pack];
+  if (!sheet) return;
+  const { frames, rate } = PACKS[pack].scenes[scene];
   const x0 = (Math.floor((time / 1000) * rate) % frames) * W;
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      lcd.px[y * W + x] = sheetPixels[((scene * H + y) * sheet.width + x0 + x) * 4] < 128 ? 1 : 0;
+      lcd.px[y * W + x] = sheet.px[((scene * H + y) * sheet.width + x0 + x) * 4] < 128 ? 1 : 0;
     }
   }
 }
@@ -57,11 +60,12 @@ export function drawScene(lcd: Lcd, scene: number, time: number) {
 class Desktop implements Screen {
   private scene = 0;
   draw(lcd: Lcd, time: number) {
-    drawScene(lcd, (this.scene + Math.floor(time / 9000)) % scenes.length, time);
+    const pack = xmas.on ? "christmas" : "robot";
+    drawScene(lcd, (this.scene + Math.floor(time / 9000)) % PACKS[pack].scenes.length, time, pack);
   }
   key(key: Key) {
     if (key === "ok") return new Menu();
-    if (key === "left") this.scene += scenes.length - 1;
+    if (key === "left") this.scene += 29; // one back, for packs of five and of six
     if (key === "right" || key === "up" || key === "down") this.scene++;
   }
 }

@@ -149,6 +149,7 @@ static const char* const boot_screen_text[BootScreenCount] = {
     "Mr. Robot",
     "Picture",
     "OFF",
+    "Christmas",
 };
 
 static void desktop_settings_scene_start_boot_screen_changed(VariableItem* item) {

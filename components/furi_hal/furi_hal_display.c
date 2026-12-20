@@ -98,6 +98,15 @@ static bool grad_enabled = false;
 /* false = ramp runs down the panel (indexed by y), true = across it (by x). */
 static bool grad_horizontal = false;
 
+/* Quiet look of an idle device: the lit part of the picture goes out and the
+ * rest glows instead. What the frame on its way is painted with is set at the
+ * start of furi_hal_display_draw(). */
+static bool quiet = false;
+static uint16_t paper_color, ink_color;
+static bool ramp_on;
+/* Most of the picture is drawn already: it is dark as it is and stays that way. */
+static bool quiet_dark;
+
 /* Bus configuration from board config */
 #if BOARD_LCD_BUS_I80
 /* A home-made board: its own bus, away from the radio header on SPI2. */
@@ -200,14 +209,14 @@ static inline uint16_t display_pack_swap(uint8_t r, uint8_t g, uint8_t b) {
  * flat UI Background. */
 /* phase = the pixel coordinate along the axis the ramp does NOT run on. */
 static inline uint16_t display_row_color(size_t panel_y, size_t phase) {
-    if(!grad_enabled || grad_horizontal) return fg_color;
+    if(!ramp_on || grad_horizontal) return paper_color;
     if(panel_y >= LCD_V_RES) panel_y = LCD_V_RES - 1;
     return grad_lut[panel_y][phase & (GRAD_DITHER - 1)];
 }
 
 /* Column colour for the horizontal ramp. */
 static inline uint16_t display_col_color(size_t panel_x, size_t phase) {
-    if(!grad_enabled || !grad_horizontal) return fg_color;
+    if(!ramp_on || !grad_horizontal) return paper_color;
     if(panel_x >= LCD_H_RES) panel_x = LCD_H_RES - 1;
     return grad_lut[panel_x][phase & (GRAD_DITHER - 1)];
 }
@@ -295,17 +304,17 @@ static void display_paint_bg_rect(size_t x, size_t y, size_t w, size_t h) {
         for(size_t row = 0; row < chunk_h; row++) {
             uint16_t* dst = &rgb565_buf[row * w];
             const size_t panel_y = y + y_off + row;
-            if(grad_enabled && grad_horizontal) {
+            if(ramp_on && grad_horizontal) {
                 /* Ramp varies across the row; dither phase comes from y. */
                 for(size_t i = 0; i < w; i++) {
                     dst[i] = display_col_color(x + i, panel_y);
                 }
-            } else if(grad_enabled) {
+            } else if(ramp_on) {
                 for(size_t i = 0; i < w; i++) {
                     dst[i] = display_row_color(panel_y, x + i);
                 }
             } else {
-                for(size_t i = 0; i < w; i++) dst[i] = fg_color;
+                for(size_t i = 0; i < w; i++) dst[i] = paper_color;
             }
         }
 
@@ -470,6 +479,12 @@ void furi_hal_display_init(void) {
         ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(io_handle, 0x3A /* COLMOD */, &colmod, 1));
     }
     ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(io_handle, 0x13 /* NORON */, NULL, 0));
+#ifdef BOARD_LCD_LCMCTRL
+    if(!furi_hal_screen_is_custom()) {
+        const uint8_t lcmctrl = BOARD_LCD_LCMCTRL;
+        ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(io_handle, 0xC0 /* LCMCTRL */, &lcmctrl, 1));
+    }
+#endif
 
     /* Turn on display */
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel_handle, true));
@@ -561,8 +576,38 @@ void furi_hal_display_set_hint(FuriHalDisplayHint value) {
     furi_hal_spi_bus_unlock();
 }
 
+static uint32_t display_luma(uint16_t color) {
+    const uint16_t v = (uint16_t)((color >> 8) | (color << 8));
+    return (v >> 11) * 2 * 3 + ((v >> 5) & 0x3F) * 6 + (v & 0x1F) * 2;
+}
+
+void furi_hal_display_set_quiet(bool value) {
+    if(quiet == value) return;
+    quiet = value;
+    if(!panel_handle || !rgb565_buf) return;
+    furi_hal_spi_bus_lock();
+    if(last_frame_valid && !foreign_frame) furi_hal_display_redraw();
+    furi_hal_spi_bus_unlock();
+}
+
 /* Caller holds the bus lock. */
 static void furi_hal_display_draw(const uint8_t* data) {
+    paper_color = fg_color;
+    ink_color = bg_color;
+    ramp_on = grad_enabled;
+    uint16_t glow = 0;
+    if(quiet) {
+        /* Animations near the middle must not flicker between the two ways. */
+        uint32_t drawn = 0;
+        for(size_t i = 0; i < FB_WIDTH * FB_HEIGHT / 8; i++) drawn += __builtin_popcount(data[i]);
+        if(drawn > FB_WIDTH * FB_HEIGHT * 6 / 10) quiet_dark = true;
+        if(drawn < FB_WIDTH * FB_HEIGHT * 4 / 10) quiet_dark = false;
+        /* The brighter of the two colors is the one that can glow. */
+        glow = display_luma(fg_color) > display_luma(bg_color) ? fg_color : bg_color;
+        paper_color = 0; /* the margins are dark in both cases */
+        ink_color = quiet_dark ? 0 : glow;
+        ramp_on = false;
+    }
 
     /*
      * Stripe-based rendering: render STRIPE_HEIGHT lines into the small DMA
@@ -596,10 +641,12 @@ static void furi_hal_display_draw(const uint8_t* data) {
             LCD_H_RES - MARGIN_X - SCALED_WIDTH, SCALED_HEIGHT);
     }
 
+    if(quiet && quiet_dark) paper_color = glow;
+
     uint8_t ink[FB_WIDTH + 1];
     uint16_t shades[SCALE_FULL + 1]; /* without a gradient the mixes are always the same */
     for(uint32_t part = 0; part <= SCALE_FULL; part++) {
-        shades[part] = display_scale_mix(fg_color, bg_color, part);
+        shades[part] = display_scale_mix(paper_color, ink_color, part);
     }
 
     for(size_t stripe_y = 0; stripe_y < SCALED_HEIGHT; stripe_y += STRIPE_HEIGHT) {
@@ -616,18 +663,18 @@ static void furi_hal_display_draw(const uint8_t* data) {
             const size_t panel_y = MARGIN_Y + sy;
             /* The ramp runs along one axis, the dither phase along the other. */
             const uint16_t* row_ramp =
-                grad_enabled && !grad_horizontal ? grad_lut[panel_y] : NULL;
+                ramp_on && !grad_horizontal ? grad_lut[panel_y] : NULL;
             for(size_t sx = 0; sx < SCALED_WIDTH; sx++) {
                 const uint32_t part = display_scale_ink(ink, x_scale[sx]);
-                if(!grad_enabled) {
+                if(!ramp_on) {
                     dst[sx] = shades[part];
                 } else if(part == SCALE_FULL) {
-                    dst[sx] = bg_color;
+                    dst[sx] = ink_color;
                 } else {
                     const uint16_t paper =
                         row_ramp ? row_ramp[sx & (GRAD_DITHER - 1)] :
                                    grad_lut[MARGIN_X + sx][panel_y & (GRAD_DITHER - 1)];
-                    dst[sx] = part ? display_scale_mix(paper, bg_color, part) : paper;
+                    dst[sx] = part ? display_scale_mix(paper, ink_color, part) : paper;
                 }
             }
         }

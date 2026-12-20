@@ -5,6 +5,7 @@ import { lcdConsole } from "../flipper/console";
 import { COLORS, world, type Key } from "../flipper/demo";
 import { present } from "../flipper/lcd";
 import { drawProgress, drawSplash, SCREEN_H, SCREEN_W, SPLASH_MS } from "../splash/render";
+import { xmas } from "../xmas";
 import { studio, type Device } from "./rig";
 import { Sea } from "./sea";
 import { Wall } from "./wall";
@@ -316,7 +317,7 @@ export default function Stage({ board, screen, panel, steps }: Props) {
         if (s.mode === "splash") {
           if (splashStart < 0) splashStart = now;
           splashAge = now - splashStart;
-          if (splashAge < SPLASH_MS + SPLASH_HOLD_MS && !still && !shown?.custom && !lcdConsole.guest) scaled(() => drawSplash(ctx, splashAge, s.version));
+          if (splashAge < SPLASH_MS + SPLASH_HOLD_MS && !still && !shown?.custom && !lcdConsole.guest) scaled(() => drawSplash(ctx, splashAge, s.version, xmas.on));
           else present(ctx, lcdConsole.frame(now, still), color);
         } else if (shown?.custom) {
           present(ctx, lcdConsole.frame(now, still), color);
@@ -397,6 +398,7 @@ export default function Stage({ board, screen, panel, steps }: Props) {
       camera.updateProjectionMatrix();
       const power = still ? 0 : signal;
       wall.update(now / 1000, 1 - lit, color, pointerX, pointerY, power);
+      sea.christmas = xmas.on;
       sea.update(now / 1000, lit, color, pointerX, pointerY, power, s.mode === "splash" ? 1 : s.fraction);
       renderer.render(scene, camera);
 

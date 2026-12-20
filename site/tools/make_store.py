@@ -55,6 +55,7 @@ APPS = {
     "apps/rfid2_reader.fap": ("NFC", "For an RFID2 module", []),
 }
 THEMES = {
+    "Christmas": ("Christmas", "Five animations, the dolphin with a hat"),
     "MrRobot": ("Mr. Robot", "Six animations, font and icons"),
     "WatchDogs": ("Watch Dogs", "Animations and icons"),
     "Momentum": ("Momentum", "The look of the Momentum firmware"),

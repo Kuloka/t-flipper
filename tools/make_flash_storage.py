@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 FOLDERS = [
-    "asset_packs/MrRobot", "asset_packs/Momentum", "nfc/assets", "subghz/assets",
+    "asset_packs/MrRobot", "asset_packs/Christmas", "asset_packs/Momentum", "nfc/assets", "subghz/assets",
     "lfrfid", "u2f", "ble", "wifi", "webfs", "badusb", "apps_data/js_app", "apps_data/nfc", "apps_assets/hotspot_arcade", "apps_assets/totp",
     "apps",
 ]
@@ -42,11 +42,12 @@ STICK_SKIP_APPS = (SKIP_APPS - {"tone_gen", "ultrasonic"}) | {
 }
 STICK_DOLPHIN = ["L1_Waves_128x50", "L1_Laptop_128x51", "L1_Sleep_128x64"]
 STICK_ROBOT = ["ROBOT_MASK", "ROBOT_ELLIOT", "ROBOT_TERMINAL"]
+STICK_XMAS = ["XMAS_TREE"]
 STICK_IR = ["infrared/assets/fans.ir", "infrared/assets/leds.ir", "infrared/assets/bluray_dvd.ir"]
 # table, bytes left for the user, folders and apps left out
 BOARDS = {
-    "lilygo_t_display_s3": ("partitions_t_display_s3_16mb.csv", 2_500_000, set(), SKIP_APPS),
-    "m5stick_s3": ("partitions_m5stick_s3_8mb.csv", 700_000, STICK_SKIP_FOLDERS, STICK_SKIP_APPS),
+    "lilygo_t_display_s3": ("partitions_t_display_s3_16mb.csv", 2_200_000, set(), SKIP_APPS),
+    "m5stick_s3": ("partitions_m5stick_s3_8mb.csv", 650_000, STICK_SKIP_FOLDERS, STICK_SKIP_APPS),
 }
 DOLPHIN = [
     "L1_Waves_128x50", "L1_Laptop_128x51", "L1_Recording_128x51", "L1_Read_books_128x64", "L1_Sleep_128x64",
@@ -83,6 +84,7 @@ def collect(sd, stage, board, skip_folders, skip_apps):
     animations(sd, stage, "dolphin", STICK_DOLPHIN if board == "m5stick_s3" else DOLPHIN)
     if board == "m5stick_s3":
         animations(sd, stage, "asset_packs/MrRobot/Anims", STICK_ROBOT)
+        animations(sd, stage, "asset_packs/Christmas/Anims", STICK_XMAS)
         for name in STICK_IR:
             (stage / name).unlink()
     for name in EMPTY:

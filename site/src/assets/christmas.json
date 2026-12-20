@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Dolphin",
+    "frames": 24,
+    "rate": 7
+  },
+  {
+    "name": "Tree",
+    "frames": 16,
+    "rate": 6
+  },
+  {
+    "name": "Sleigh",
+    "frames": 28,
+    "rate": 7
+  },
+  {
+    "name": "Fire",
+    "frames": 12,
+    "rate": 7
+  },
+  {
+    "name": "Lights",
+    "frames": 24,
+    "rate": 5
+  }
+]

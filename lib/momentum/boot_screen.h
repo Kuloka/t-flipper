@@ -16,6 +16,7 @@ typedef enum {
     BootScreenMrRobot,
     BootScreenPicture,
     BootScreenOff,
+    BootScreenChristmas, /* last, because the number is what NVS keeps */
     BootScreenCount,
 } BootScreen;
 

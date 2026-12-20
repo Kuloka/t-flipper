@@ -3,6 +3,7 @@ import Check from "./components/Check";
 import DotText from "./components/DotText";
 import Features from "./components/Features";
 import Front, { LiveScreen } from "./components/Front";
+import Lights from "./components/Lights";
 import Logo from "./components/Logo";
 import Pad from "./components/Pad";
 import PcDeck from "./components/PcDeck";
@@ -19,6 +20,8 @@ import { BOARD_CONFIG_OFFSET, buildBoardConfig, checkConfig, DEFAULT_CONFIG, PAN
 import { device as link } from "./services/device";
 import { flasher, PortChangedError, serialSupported, type PortEntry } from "./services/flasher";
 import { fetchVerifiedFile, loadManifest } from "./services/releases";
+import { PACKS, type Pack } from "./themes";
+import { useXmas, xmas } from "./xmas";
 import type { DeviceInfo, FlashFile, FlashState, LogEntry, Manifest, Release } from "./types";
 
 const IDLE: FlashState = { phase: "idle", files: [], currentFile: 0, message: "" };
@@ -95,6 +98,9 @@ export default function App() {
   const [eraseAll, setEraseAll] = useState(false);
   const [ports, setPorts] = useState<PortEntry[]>([]);
   const [portChoice, setPortChoice] = useState("auto");
+  const christmas = useXmas();
+  const [chosenPack, setPack] = useState<Pack | null>(null);
+  const pack = chosenPack ?? (christmas ? "christmas" : "robot");
   const [tab, setTab] = useState<Tab>("install");
   /** Files are on their way to a device. */
   const [copying, setCopying] = useState(false);
@@ -358,6 +364,13 @@ export default function App() {
           <a href="#pc">PC Deck</a>
           <a href="#help">Help</a>
           <a href="https://github.com/Kuloka/t-flipper">GitHub</a>
+          <button className="snow" aria-pressed={christmas} aria-label="Christmas look" title="Christmas look" onClick={() => xmas.set(!christmas)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {[0, 60, 120, 180, 240, 300].map((a) => (
+                <path key={a} d="M12 12V2M9 3.5L12 6.5L15 3.5" transform={`rotate(${a} 12 12)`} />
+              ))}
+            </svg>
+          </button>
         </nav>
       </header>
 
@@ -366,6 +379,7 @@ export default function App() {
           <div className="track">
             <Stage board={board} screen={screen} panel={panelRef} steps={stepsRef} />
           </div>
+          {christmas && <Lights />}
           <section className="hero">
             <div className="intro" ref={panelRef}>
               <h1>
@@ -623,8 +637,17 @@ export default function App() {
         </section>
 
         <section className="band lit" id="theme">
-          <h2>Mr. Robot theme</h2>
-          <ThemePreview />
+          <div className="bar-top">
+            <h2>{PACKS[pack].name} theme</h2>
+            <div className="tabs" role="group" aria-label="Themes">
+              {(Object.keys(PACKS) as Pack[]).map((p) => (
+                <button key={p} aria-pressed={p === pack} onClick={() => setPack(p)}>
+                  {PACKS[p].name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ThemePreview key={pack} pack={pack} />
           <div className="under">
             <p>
               Already in {board.storage ? "the installed files" : "sdcard.zip"}. Turn it on in Momentum &gt; Interface &gt;
@@ -634,7 +657,7 @@ export default function App() {
               <button className="button" onClick={() => openTab("theme")}>
                 Make your own
               </button>
-              <a className="button" href={`${RELEASES}mrrobot-theme.zip`} download>
+              <a className="button" href={`${RELEASES}${PACKS[pack].file}`} download>
                 Download this one
               </a>
             </div>
