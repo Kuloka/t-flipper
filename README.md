@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://kuloka.github.io/t-flipper/"><img src="docs/media/device.webp" width="100%" alt="The T-Embed CC1101 runs T-FLIPPER in front of a wall of dots, then comes apart: wheel, NFC antenna, Sub-GHz module"></a>
+  <a href="https://kuloka.github.io/t-flipper/"><img src="docs/media/device.webp" width="100%" alt="A dolphin jumps over the T-Embed CC1101 on a sea of dots, then the device comes apart: wheel, NFC antenna, Sub-GHz module"></a>
 </p>
 
 <h1 align="center">T-FLIPPER</h1>
@@ -85,6 +85,8 @@ The T-Embed updates itself over Wi-Fi since own.9: Settings > Update Firmware. T
 
 ## Boards
 
+<img src="docs/media/boards.webp" width="100%" alt="T-Display S3, StickS3 and T-Embed put themselves together on the water">
+
 | | T-Embed CC1101 | T-Display S3 | M5Stack StickS3 | Other ESP32-S3 |
 | --- | --- | --- | --- | --- |
 | Input | Wheel and side key | Two buttons, touch | Two buttons | Two or six buttons |
@@ -107,6 +109,8 @@ On the StickS3 the side button is BOOT and the big one on the front is KEY.
 | --- | --- | --- | --- |
 | Click | Up | Down | Switch to left, right and back |
 | Hold | Back | OK | Long OK |
+
+BOOT is also the pin the chip reads when it resets. If the power dips or the chip resets while you hold it, the board can end up in download mode with a dark screen. Nothing is broken: let go of the button and press reset, or unplug the board and plug it in again.
 
 The code of the original project for other boards is still here, but this build is not made for them.
 
